@@ -67,10 +67,16 @@ var tool_button: Button
 var workbench_position := Vector3(-4.8, 0.0, 12.8)
 var saved_expansion_state: Dictionary = {}
 
+const SFXScript = preload("res://scripts/sfx.gd")
+
 func _ready() -> void:
     _setup_input()
     _build_world()
     _build_player()
+    var sfx_node := Node.new()
+    sfx_node.set_script(SFXScript)
+    add_child(sfx_node)
+    sfx_node.call("setup", self)
     var visual_upgrade = Node.new()
     visual_upgrade.set_script(VisualUpgradeScript)
     add_child(visual_upgrade)
@@ -805,6 +811,7 @@ func _gain_xp(amount: int) -> void:
         player_xp -= player_level * 100
         player_level += 1
         skill_points += 1
+        SFXScript.p("level_up")
         show_message("Новый уровень: %d. Очко навыка получено!" % player_level)
     _refresh_inventory_ui()
 
@@ -1179,6 +1186,7 @@ func add_resource(resource: String, amount: int) -> bool:
         show_message("Рюкзак перегружен. Освободи место.")
         return false
     inventory[resource] += amount
+    SFXScript.p("pickup_rare" if resource in ["essence", "seal", "medicine"] else "pickup", -5.0)
     refresh_hud()
     _refresh_inventory_ui()
     return true
@@ -1211,6 +1219,7 @@ func show_message(value: String) -> void:
         message_time = 2.6
 
 func player_died() -> void:
+    SFXScript.p("player_death")
     show_message("Ты погиб. Перезапусти игру, чтобы продолжить.")
     save_game()
 

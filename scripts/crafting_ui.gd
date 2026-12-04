@@ -39,6 +39,7 @@ func close() -> void:
     get_tree().paused = false
 
 func toggle() -> void:
+    SFXS.p("ui_close" if visible else "ui_open", -3.0)
     if visible:
         close()
     else:
@@ -278,6 +279,8 @@ func _recipe_card(id: String) -> void:
             action.pressed.connect(_craft.bind(id))
     row.add_child(action)
 
+const SFXS = preload("res://scripts/sfx.gd")
+
 func _craft(id: String) -> void:
     var data: Dictionary = ID.item(id)
     if not progress.can_craft(id):
@@ -290,6 +293,7 @@ func _craft(id: String) -> void:
         return
     _pay(data["cost"])
     progress.add_item(id)
+    SFXS.p("craft_done")
     game.show_message("Создано: %s" % String(data["name"]))
     _after_change()
 

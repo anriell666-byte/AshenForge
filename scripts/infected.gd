@@ -215,6 +215,28 @@ func _explosion_flash() -> void:
     tween.tween_property(light, "light_energy", 0.0, 0.35)
     tween.tween_callback(light.queue_free)
 
+const SFXS = preload("res://scripts/sfx.gd")
+var _groan_t := randf_range(2.0, 7.0)
+var _stomp_t := 0.0
+
+func _audio_tick(delta: float, distance: float, detection_range: float) -> void:
+    if distance > 32.0:
+        return
+    if distance < detection_range + 6.0:
+        _groan_t -= delta
+        if _groan_t <= 0.0:
+            if is_boss:
+                _groan_t = randf_range(12.0, 20.0)
+                SFXS.at("boss_roar", global_position, 3.0, 0.03)
+            else:
+                _groan_t = randf_range(5.0, 11.0)
+                SFXS.at("zombie_groan", global_position, -3.0)
+    if is_boss and Vector2(velocity.x, velocity.z).length() > 0.6:
+        _stomp_t -= delta
+        if _stomp_t <= 0.0:
+            _stomp_t = 0.78
+            SFXS.at("boss_step", global_position, 4.0, 0.04)
+
 func _tick_chase(delta: float, distance: float, direction: Vector3) -> void:
     var target_speed := Vector2(target.velocity.x, target.velocity.z).length()
     var detection_range := 4.0 if target.get("is_sneaking") else (15.0 if target_speed > 4.5 else 10.5)
@@ -240,6 +262,7 @@ func _tick_chase(delta: float, distance: float, direction: Vector3) -> void:
                 health = minf(max_health, health + max_health * 0.2)
                 _refresh_health_bar()
             return
+    _audio_tick(delta, distance, detection_range)
     var stop_distance := maxf(1.15, reach * 0.8)
     if specials.has("spit") and distance < 9.0 and distance > 3.0:
         stop_distance = maxf(stop_distance, 5.0)   # ranged enemies keep their distance
@@ -273,6 +296,7 @@ func _tick_chase(delta: float, distance: float, direction: Vector3) -> void:
         return
     if distance < reach and attack_timer <= 0.0:
         attack_timer = attack_cooldown
+        SFXS.at("zombie_attack", global_position, -1.0)
         if specials.has("slam"):
             state = "windup"
             state_time = 0.75
@@ -387,6 +411,7 @@ func take_hit(damage_amount: float = 8.0, opts: Dictionary = {}) -> void:
         return
     health = maxf(0.0, health - damage_amount)
     hit_flash = 0.15
+    SFXS.at("hit_flesh", global_position + Vector3(0, 1.0, 0), 0.0)
     if opts.has("stun") and not is_boss:
         stun_time = maxf(stun_time, float(opts["stun"]) * (0.5 if is_mini else 1.0))
     if opts.has("burn"):
@@ -422,6 +447,7 @@ func _die(exploded: bool = false) -> void:
     if dead:
         return
     dead = true
+    SFXS.at("boss_roar" if is_boss else "zombie_death", global_position, 2.0)
     var game = null
     if is_instance_valid(target):
         game = target.get("main_game")

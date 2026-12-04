@@ -78,6 +78,9 @@ func _ready() -> void:
     follow_camera.near = 0.4
     follow_camera.far = 140.0
 
+const SFXS = preload("res://scripts/sfx.gd")
+var _step_t := 0.0
+
 func _physics_process(delta: float) -> void:
     attack_cooldown = maxf(0.0, attack_cooldown - delta)
     invulnerable = maxf(0.0, invulnerable - delta)
@@ -124,6 +127,13 @@ func _physics_process(delta: float) -> void:
     if direction.length() > 0.1:
         rotation.y = atan2(-rotated.x, -rotated.y)
     move_and_slide()
+    if is_on_floor() and direction.length() > 0.1:
+        _step_t -= delta
+        if _step_t <= 0.0:
+            _step_t = 0.27 if sprinting else (0.62 if is_sneaking else 0.42)
+            SFXS.p("step_grass" if randf() < 0.6 else "step_dirt", -12.0 if is_sneaking else -7.0)
+    else:
+        _step_t = minf(_step_t, 0.12)
     _animate_character(delta, direction.length(), sprinting)
     # Keep the camera centered on the player without inheriting player rotation.
     if is_instance_valid(follow_camera):
@@ -185,6 +195,7 @@ func take_damage(amount: float) -> void:
         amount *= 1.0 - float(main_game.progress.call("armor_total"))
     health = maxf(0.0, health - amount)
     invulnerable = 0.7
+    SFXS.p("player_hurt", -2.0)
     if main_game:
         main_game.call("refresh_hud")
         if health <= 0.0:
@@ -195,6 +206,7 @@ func perform_attack() -> void:
         return
     attack_cooldown = float(main_game.call("attack_cooldown_value"))
     attack_animation = minf(0.32, attack_cooldown * 0.7)
+    SFXS.p("swing", -4.0)
     main_game.call("player_attack")
 
 func _play_clip(kind: String, speed_scale: float = 1.0) -> void:

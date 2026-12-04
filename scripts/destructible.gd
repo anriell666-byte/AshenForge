@@ -16,8 +16,11 @@ func setup(label: String, resource: String, amount: int, hits: float, game) -> v
     max_durability = hits
     main_game = game
 
+const SFXS = preload("res://scripts/sfx.gd")
+
 func damage_object() -> void:
     var damage := 1.0
+    SFXS.at("gather_wood" if material_id == "wood" else ("gather_plant" if material_id in ["cloth", "food", "medicine", "plastic"] else "gather_stone"), global_position, 0.0)
     if is_instance_valid(main_game) and main_game.get("progress") != null:
         var progress = main_game.get("progress")
         damage = float(progress.call("harvest_power", material_id))

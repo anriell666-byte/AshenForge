@@ -55,6 +55,7 @@ func close() -> void:
     get_tree().paused = false
 
 func toggle() -> void:
+    SFXS.p("ui_close" if visible else "ui_open", -3.0)
     if visible:
         close()
     else:
@@ -424,7 +425,10 @@ func _set_filter(f: String) -> void:
     filter = f
     refresh()
 
+const SFXS = preload("res://scripts/sfx.gd")
+
 func _on_item_pressed(id: String) -> void:
+    SFXS.p("ui_click", -4.0)
     selected_id = id
     from_slot = ""
     refresh()
@@ -446,6 +450,7 @@ func _do_action() -> void:
     var data: Dictionary = ID.item(selected_id)
     var slot := String(data["slot"])
     if slot == "consumable":
+        SFXS.p("eat" if float(data.get("stamina", 0.0)) > 0.0 else "heal")
         progress.use_consumable(selected_id)
         if int(progress.stock.get(selected_id, 0)) <= 0:
             selected_id = ""
@@ -454,6 +459,7 @@ func _do_action() -> void:
         from_slot = ""
     else:
         progress.equip(selected_id)
+        SFXS.p("equip")
         from_slot = slot
     game.call("refresh_hud")
     refresh()

@@ -136,6 +136,7 @@ func complete(id: String) -> void:
     var q: Dictionary = WD.QUESTS[id]
     var entry: Dictionary = progress.quests[id]
     entry["state"] = "done"
+    preload("res://scripts/sfx.gd").p("quest_done")
     var goal: Dictionary = q["goal"]
     if goal.has("count"):
         entry["count"] = int(goal["count"])
