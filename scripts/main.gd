@@ -62,6 +62,8 @@ var hud_canvas: CanvasLayer
 var action_button: Button
 var sneak_button: Button
 var attack_held := false
+var salvage_held := false
+var salvage_hold_timer: float = 0.0
 var weapon_button: Button
 var heal_button: Button
 var tool_button: Button
@@ -103,6 +105,15 @@ func _process(delta: float) -> void:
     _refresh_tracker()
     if attack_held and player:
         player.call("perform_attack")
+    if salvage_held and player:
+        salvage_hold_timer -= delta
+        if salvage_hold_timer <= 0.0:
+            salvage_hold_timer = 0.42
+            var salvage_target := _harvest_target(3.2)
+            if salvage_target:
+                _harvest_hit(salvage_target)
+            else:
+                salvage_held = false
 
 func _setup_input() -> void:
     _add_key("move_forward", KEY_W)
@@ -851,7 +862,7 @@ func _refresh_context_hint() -> void:
     var nearest_enemy: Node = null
     var enemy_distance := 3.2
     for enemy in infected:
-        if is_instance_valid(enemy):
+        if is_instance_valid(enemy) and not enemy.get("dead"):
             var current_enemy_distance: float = player.global_position.distance_to(enemy.global_position)
             if current_enemy_distance < enemy_distance:
                 enemy_distance = current_enemy_distance
@@ -953,11 +964,18 @@ func _context_action_down() -> void:
     if _nearest_enemy(3.2) != null:
         attack_held = true
         player.call("perform_attack")
-    else:
-        interact()
+        return
+    var target := _harvest_target(3.2)
+    if target != null:
+        salvage_held = true
+        salvage_hold_timer = 0.42
+        _harvest_hit(target)
+        return
+    interact()
 
 func _context_action_up() -> void:
     attack_held = false
+    salvage_held = false
 
 func sync_sneak_button(active: bool) -> void:
     if is_instance_valid(sneak_button):
