@@ -11,7 +11,7 @@ const RUST := Color(0.43, 0.19, 0.10)
 const DUST := Color(0.43, 0.40, 0.33)
 const CLOTH := Color(0.36, 0.39, 0.34)
 
-static func _commit(parent: Node3D, mesh: RefCounted, label: String) -> void:
+static func _commit(parent: Node3D, mesh: Object, label: String) -> void:
     if mesh == null or mesh.is_empty():
         return
     var node: MeshInstance3D = mesh.to_node(label)
