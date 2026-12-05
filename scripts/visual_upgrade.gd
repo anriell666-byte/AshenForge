@@ -5,6 +5,27 @@ const WorldDetail = preload("res://scripts/world_detail.gd")
 var game
 var survivor
 
+func _process(_delta: float) -> void:
+    if game == null or survivor == null or not is_instance_valid(survivor):
+        return
+    # Hide the roof and upper front facade only while the survivor is inside a house.
+    # This preserves the outside silhouette but keeps rooms readable from the angled camera.
+    for label in ["House A", "House B", "House C"]:
+        var root := _find_building(label)
+        if root == null:
+            continue
+        var local_pos: Vector3 = root.to_local(survivor.global_position)
+        var inside := absf(local_pos.x) < 4.05 and absf(local_pos.z) < 3.58 and local_pos.y < 3.25 and local_pos.y > -0.5
+        var roof := root.get_node_or_null("RoofShell") as Node3D
+        if roof != null:
+            roof.visible = not inside
+        var facade := root.get_node_or_null("FacadeUpper") as Node3D
+        if facade != null:
+            facade.visible = not inside
+        for child in root.get_children():
+            if child != roof and String(child.name).begins_with("Roof "):
+                child.visible = not inside
+
 func setup(owner, player_node) -> void:
     game = owner
     survivor = player_node
@@ -138,16 +159,19 @@ func _add_building_detail_pass() -> void:
         var root := _find_building(building_name)
         if root == null:
             continue
+        var roof_shell := Node3D.new()
+        roof_shell.name = "RoofShell"
+        root.add_child(roof_shell)
         var tint := Color(0.54,0.43,0.34)
         if building_name == "House B":
             tint = Color(0.43,0.49,0.46)
         elif building_name == "House C":
             tint = Color(0.55,0.5,0.39)
-        _rotated_box(root, "Roof left slope", Vector3(-2.25,4.15,0), Vector3(5.1,0.22,8.5), roof.darkened(0.08), Vector3(0,0,-24.0))
-        _rotated_box(root, "Roof right slope", Vector3(2.25,4.15,0), Vector3(5.1,0.22,8.5), roof, Vector3(0,0,24.0))
-        _box(root, "Roof ridge", Vector3(0,4.9,0), Vector3(0.22,0.22,8.7), trim, false)
+        _rotated_box(roof_shell, "Roof left slope", Vector3(-2.25,4.15,0), Vector3(5.1,0.22,8.5), roof.darkened(0.08), Vector3(0,0,-24.0))
+        _rotated_box(roof_shell, "Roof right slope", Vector3(2.25,4.15,0), Vector3(5.1,0.22,8.5), roof, Vector3(0,0,24.0))
+        _box(roof_shell, "Roof ridge", Vector3(0,4.9,0), Vector3(0.22,0.22,8.7), trim, false)
         for z in [-2.7,0.0,2.7]:
-            _box(root, "Roof seam", Vector3(0,4.82,z), Vector3(8.2,0.06,0.06), trim, false)
+            _box(roof_shell, "Roof seam", Vector3(0,4.82,z), Vector3(8.2,0.06,0.06), trim, false)
         _box(root, "Front door", Vector3(0,1.1,4.09), Vector3(1.32,2.2,0.12), Color(0.25,0.18,0.13), false)
         _box(root, "Door handle", Vector3(0.5,1.1,4.17), Vector3(0.07,0.16,0.05), Color(0.62,0.52,0.31), false)
         for x in [-2.8,2.8]:
