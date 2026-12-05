@@ -1029,7 +1029,7 @@ func _harvest_hit(target: Node) -> void:
         if power <= 0.0:
             show_message("Нужен рубящий инструмент: топор или бензопила.")
             return
-        progress.call("wear_for_harvest", "chopping")
+        progress.call("wear_for_harvest", "chopping", 1)
         var hp: float = float(target.get_meta("hp")) - power
         target.set_meta("hp", hp)
         var vis = target.get_meta("visual")
@@ -1043,6 +1043,7 @@ func _harvest_hit(target: Node) -> void:
             if not salvaged_ids.has(key):
                 salvaged_ids.append(key)
             spawn_loot("wood", 3, (target as Node3D).global_position)
+            save_game(false)
             _gain_xp(10)
             if is_instance_valid(vis):
                 vis.queue_free()
@@ -1234,6 +1235,7 @@ func mark_salvaged(prop: Node) -> void:
     var key := "%s@%d,%d,%d" % [prop.object_name, roundi(prop.global_position.x), roundi(prop.global_position.y), roundi(prop.global_position.z)]
     if not salvaged_ids.has(key):
         salvaged_ids.append(key)
+    save_game(false)
 
 func refresh_stamina_hud() -> void:
     if not player or not stamina_bar:
