@@ -95,6 +95,11 @@ static func block(ctx: Ctx, x: float, z: float, sx: float, h: float, sz: float, 
         art.box(Vector3.ZERO, Vector3(sx, h, sz), col)
         body.add_child(art.to_node("DistrictLowPolyBlock"))
         var object_label := "Конструкция_%d_%d_%d_%d_%d" % [roundi(x), roundi(z), roundi(sx * 10.0), roundi(h * 10.0), roundi(sz * 10.0)]
+        var salvage_key := "%s@%d,%d,%d" % [object_label, roundi(ctx.center.x + x), roundi(h * 0.5), roundi(ctx.center.z + z)]
+        var saved_salvage: Array = ctx.game.get("salvaged_ids")
+        if saved_salvage.has(salvage_key):
+            body.free()
+            return
         var yield_amount := maxi(2, roundi(sx * h * sz * 0.18))
         body.call("setup", object_label, break_resource, yield_amount, maxf(4.0, Vector3(sx, h, sz).length() * 2.0), ctx.game, break_tool_type, break_level)
         ctx.root.add_child(body)
