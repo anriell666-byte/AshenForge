@@ -235,8 +235,7 @@ static func _flatten(node: Node) -> void:
 
 # ------------------------------------------------------------------ hero
 static func build_hero(raw_opts: Dictionary, gear: Dictionary = {}) -> Dictionary:
-    # AFTERFALL's hero is built from our own modular low-poly geometry. External
-    # Quaternius/kit rigs remain in the project only as optional source references.
+    # Original modular low-poly geometry is the production hero, not a placeholder.
     var built: Dictionary = HB.build(raw_opts)
     var root: Node3D = built["model"]
     _attach_procedural_gear(root, gear)
@@ -282,61 +281,6 @@ static func _attach_procedural_gear(root: Node3D, gear: Dictionary) -> void:
         for side in [-1.0, 1.0]:
             guards.box(Vector3(side * 0.105, 0.62, -0.085), Vector3(0.09, 0.24, 0.045), guard_color)
         root.add_child(guards.to_node("LegArmor"))
-    var o := HB.sanitize(raw_opts)
-    var female: bool = int(o["gender"]) == 1
-    var scene := load(HERO_FEMALE if female else HERO_MALE) as PackedScene
-    var node: Node3D = scene.instantiate()
-    var skin: Color = HB.SKIN[int(o["skin"])]
-    # the base texture is a warm medium tone: bring it towards the chosen skin colour
-    _tint(node, skin.lerp(Color.WHITE, 0.25), 1.0)
-    var height := _rest_height(node)
-    var ap := AnimationPlayer.new()
-    ap.name = "AnimationPlayer"
-    ap.add_animation_library("", _hero_library())
-    node.add_child(ap)
-    ap.root_node = ap.get_path_to(node)
-    var sk := _skeleton_of(node)
-    var top_style := int(o["top"])
-    var top_col: Color = HB.CLOTH[int(o["top_color"])]
-    var bottom_style := int(o["bottom"])
-    var pants_col: Color = HB.PANTS[int(o["bottom_color"])]
-    var shoe_col: Color = HB.SHOES[int(o["shoes_color"])]
-    var extra := {}
-    var body_gear: Dictionary = ID.item(String(gear.get("body", "")))
-    if not body_gear.is_empty():
-        var look := String(body_gear["look"])
-        if look == "jacket":
-            top_style = 2
-            top_col = body_gear["color"]
-        else:
-            extra["vest"] = {"color": body_gear["color"], "plate": look == "plate"}
-    var legs_gear: Dictionary = ID.item(String(gear.get("legs", "")))
-    if not legs_gear.is_empty():
-        bottom_style = 0
-        pants_col = legs_gear["color"]
-    var feet_gear: Dictionary = ID.item(String(gear.get("feet", "")))
-    if not feet_gear.is_empty():
-        shoe_col = feet_gear["color"]
-        extra["boots"] = true
-    add_clothes(node, top_style, top_col, bottom_style, pants_col, shoe_col, extra)
-    var head_gear: Dictionary = ID.item(String(gear.get("head", "")))
-    var head_covered: bool = not head_gear.is_empty() and String(head_gear["look"]) != "cap"
-    if sk != null:
-        _attach_head_parts(sk, o, female, skin, head_covered)
-        _attach_gear(sk, gear, extra)
-    _apply_face(node, o)
-    _decimate(node, HERO_LOD, "h%d_%d_%d_%s_%s" % [int(female), top_style, bottom_style, str(extra.keys()), str(extra.get("vest", {}).get("plate", false))])
-    _flatten(node)
-    var clips := HERO_CLIPS.duplicate()
-    var held_data: Dictionary = ID.item(String(gear.get("weapon", "")))
-    if not held_data.is_empty() and String(held_data.get("kind", "")) == "melee":
-        clips["attack"] = "Sword_Attack"
-    var holder := _wrap(node, height, 1.78 if not female else 1.7)
-    var bw: float = [0.92, 1.0, 1.1][int(o["build"])]
-    holder.scale = Vector3(bw, 1.0, bw)
-    holder.name = "Human"
-    ap.play("Idle")
-    return {"model": holder, "limbs": [], "rest": [], "anim": ap, "clips": clips, "height": 1.8, "radius": 0.4, "swing": 1.0, "skeletal": true}
 
 ## Face shape = head bone scale; eye and eyebrow colours = material tints.
 static func _apply_face(node: Node3D, o: Dictionary) -> void:
