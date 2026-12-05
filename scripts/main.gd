@@ -264,17 +264,20 @@ func _box(parent: Node, label: String, pos: Vector3, dimensions: Vector3, color:
     if solid:
         var body := StaticBody3D.new()
         var label_lower := label.to_lower()
-        var break_type := ""
-        var salvage_resource := ""
+        # Every solid world prop is salvageable except terrain/floor surfaces.
+        var break_type := "prying"
+        var salvage_resource := "scrap"
         var required_level := 1
-        if label_lower.contains("wall"):
+        if label_lower.contains("floor") or label_lower.contains("ground") or label_lower.contains("road"):
+            break_type = ""
+        elif label_lower.contains("wall") and not label_lower.contains("shelf"):
             break_type = "crushing"
             salvage_resource = "stone"
             required_level = 2
-        elif label_lower.contains("chassis") or label_lower.contains("cabin shell") or label_lower.contains("hood") or label_lower.contains("bumper"):
+        elif label_lower.contains("chassis") or label_lower.contains("cabin shell") or label_lower.contains("hood") or label_lower.contains("bumper") or label_lower.contains("barrel") or label_lower.contains("streetlight") or label_lower.contains("lamp") or label_lower.contains("workbench") or label_lower.contains("shelf"):
             break_type = "prying"
             salvage_resource = "scrap"
-        elif label_lower.contains("fence"):
+        elif label_lower.contains("fence") or label_lower.contains("timber") or label_lower.contains("crate") or label_lower.contains("bed") or label_lower.contains("table") or label_lower.contains("cabinet") or label_lower.contains("sign"):
             break_type = "chopping"
             salvage_resource = "wood"
         elif label_lower.contains("rubble"):
