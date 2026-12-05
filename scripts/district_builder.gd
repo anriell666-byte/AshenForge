@@ -283,12 +283,8 @@ static func rocks(ctx: Ctx, x: float, z: float, s: float, solid: bool = true, ti
         ctx.decor.pop()
 
 static func container(ctx: Ctx, x: float, z: float, yaw: float, col: Color) -> void:
-    block(ctx, x, z, 6.0, 2.5, 2.4, col, yaw)
-    ctx.decor.push(Vector3(x, 0, z), Vector3(0, yaw, 0))
-    for i in range(-2, 3):
-        ctx.decor.box(Vector3(float(i) * 1.1, 1.25, 1.22), Vector3(0.14, 2.3, 0.05), col.darkened(0.25))
-        ctx.decor.box(Vector3(float(i) * 1.1, 1.25, -1.22), Vector3(0.14, 2.3, 0.05), col.darkened(0.25))
-    ctx.decor.pop()
+    # Keep the container as one salvageable body so no decorative ribs remain floating.
+    block(ctx, x, z, 6.0, 2.5, 2.4, col, yaw, true, "prying", "scrap", 1)
     ctx.blocks.append(Rect2(x - 3.4, z - 3.4, 6.8, 6.8) if int(roundf(yaw)) % 180 != 0 else Rect2(x - 3.4, z - 1.8, 6.8, 3.6))
 
 static func barrel(ctx: Ctx, x: float, z: float, col: Color) -> void:
