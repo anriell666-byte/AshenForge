@@ -25,6 +25,8 @@ var equipped_weapon: String = ""
 var equipped_tool: String = ""
 var body_collision: CollisionShape3D
 var animation_model: Node3D
+var animation_model_cached: Node3D
+var animation_model_base_scale := Vector3.ONE
 var anim_player: AnimationPlayer = null
 var anim_clips: Dictionary = {}
 var anim_current: String = ""
@@ -152,12 +154,15 @@ func _animate_character(delta: float, input_amount: float, sprinting: bool) -> v
     attack_animation = maxf(0.0, attack_animation - delta)
     if not is_instance_valid(animation_model):
         animation_model = get_node_or_null("DetailedSurvivor") as Node3D
+    if is_instance_valid(animation_model) and animation_model != animation_model_cached:
+        animation_model_cached = animation_model
+        animation_model_base_scale = animation_model.scale
     var moving := Vector2(velocity.x, velocity.z).length()
     # Apply posture independently of the animation source so crouch always blends back
     # to the upright rest pose, including when a skeletal clip is active.
     if is_instance_valid(animation_model):
         var blend := clampf(delta * 9.0, 0.0, 1.0)
-        animation_model.scale.y = lerpf(animation_model.scale.y, 0.86 if is_sneaking else 1.0, blend)
+        animation_model.scale.y = lerpf(animation_model.scale.y, animation_model_base_scale.y * (0.86 if is_sneaking else 1.0), blend)
         animation_model.position.y = (-0.13 if is_sneaking else 0.0) + absf(sin(animation_clock * 7.0)) * 0.035 * clampf(moving / sprint_speed, 0.0, 1.0)
         animation_model.rotation.x = lerpf(animation_model.rotation.x, 0.13 if is_sneaking else 0.0, blend)
     if is_instance_valid(anim_player):
