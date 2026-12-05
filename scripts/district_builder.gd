@@ -265,6 +265,37 @@ static func oak(ctx: Ctx, x: float, z: float, s: float) -> void:
     body.add_child(cs)
     ctx.root.add_child(body)
 
+static func dead_tree(ctx: Ctx, x: float, z: float, s: float) -> void:
+    var tree_key := "Tree@%d,%d,%d" % [roundi(ctx.center.x + x), 0, roundi(ctx.center.z + z)]
+    var saved_trees: Array = ctx.game.get("salvaged_ids")
+    if saved_trees.has(tree_key):
+        return
+    var art := LP.new()
+    art.jitter = 0.04
+    var trunk := Color(0.20, 0.16, 0.13)
+    art.limb_between(Vector3.ZERO, Vector3(0.0, 2.8 * s, 0.0), 0.25 * s, 0.13 * s, trunk, 6)
+    art.limb_between(Vector3(0, 1.2 * s, 0), Vector3(-0.9 * s, 2.0 * s, 0.1 * s), 0.12 * s, 0.07 * s, trunk.lightened(0.08), 5)
+    art.limb_between(Vector3(-0.9 * s, 2.0 * s, 0.1 * s), Vector3(-1.35 * s, 2.45 * s, 0.1 * s), 0.07 * s, 0.035 * s, trunk, 5)
+    art.limb_between(Vector3(0, 1.8 * s, 0), Vector3(0.8 * s, 2.55 * s, -0.08 * s), 0.11 * s, 0.06 * s, trunk, 5)
+    art.limb_between(Vector3(0.8 * s, 2.55 * s, -0.08 * s), Vector3(1.25 * s, 2.95 * s, -0.08 * s), 0.06 * s, 0.03 * s, trunk.lightened(0.06), 5)
+    art.limb_between(Vector3(0, 2.25 * s, 0), Vector3(-0.25 * s, 3.2 * s, 0.0), 0.09 * s, 0.04 * s, trunk, 5)
+    var visual := art.to_node("ChoppableDeadTree")
+    visual.position = Vector3(x, 0, z)
+    ctx.root.add_child(visual)
+    var body := StaticBody3D.new()
+    body.position = Vector3(x, 0, z)
+    body.add_to_group("choppable")
+    body.set_meta("visual", visual)
+    body.set_meta("hp", 4.0)
+    var cs := CollisionShape3D.new()
+    var shape := CylinderShape3D.new()
+    shape.radius = 0.3 * s
+    shape.height = 2.8 * s
+    cs.shape = shape
+    cs.position.y = 1.4 * s
+    body.add_child(cs)
+    ctx.root.add_child(body)
+
 static func rocks(ctx: Ctx, x: float, z: float, s: float, solid: bool = true, tint: float = 0.0) -> void:
     if solid:
         var yaw := ctx.rng.randf() * TAU
