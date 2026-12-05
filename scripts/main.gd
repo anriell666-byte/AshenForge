@@ -862,7 +862,7 @@ func _refresh_context_hint() -> void:
     var nearest_enemy: Node = null
     var enemy_distance := 3.2
     for enemy in infected:
-        if is_instance_valid(enemy) and not enemy.get("dead"):
+        if is_instance_valid(enemy) and not enemy.get("dead") and enemy.is_visible_in_tree():
             var current_enemy_distance: float = player.global_position.distance_to(enemy.global_position)
             if current_enemy_distance < enemy_distance:
                 enemy_distance = current_enemy_distance
@@ -951,7 +951,7 @@ func _nearest_enemy(max_distance: float) -> Node:
     var nearest: Node = null
     var best := max_distance
     for enemy in infected:
-        if is_instance_valid(enemy) and not enemy.get("dead"):
+        if is_instance_valid(enemy) and not enemy.get("dead") and enemy.is_visible_in_tree():
             var distance: float = player.global_position.distance_to(enemy.global_position)
             if distance < best:
                 best = distance
@@ -1031,13 +1031,13 @@ func _harvest_target(max_dist: float) -> Node:
     var nearest: Node = null
     var best := max_dist
     for prop in props:
-        if is_instance_valid(prop):
+        if is_instance_valid(prop) and prop.is_visible_in_tree():
             var d: float = player.global_position.distance_to(prop.global_position)
             if d < best:
                 best = d
                 nearest = prop
     for tree in get_tree().get_nodes_in_group("choppable"):
-        if is_instance_valid(tree):
+        if is_instance_valid(tree) and tree.is_visible_in_tree():
             var d2: float = player.global_position.distance_to((tree as Node3D).global_position) - 0.6
             if d2 < best:
                 best = d2
