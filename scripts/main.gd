@@ -60,6 +60,7 @@ var journal
 var tracker_label: Label
 var hud_canvas: CanvasLayer
 var action_button: Button
+var sneak_button: Button
 var attack_held := false
 var weapon_button: Button
 var heal_button: Button
@@ -251,11 +252,14 @@ func _scatter_trees() -> void:
 func _box(parent: Node, label: String, pos: Vector3, dimensions: Vector3, color: Color, solid: bool) -> Node3D:
     if solid:
         var body := StaticBody3D.new()
+        var is_wall := label.to_lower().contains("wall")
+        if is_wall:
+            body.position = pos
         var collision := CollisionShape3D.new()
         var shape := BoxShape3D.new()
         shape.size = dimensions
         collision.shape = shape
-        collision.position = pos
+        collision.position = Vector3.ZERO if is_wall else pos
         body.add_child(collision)
         parent.add_child(body)
         body.name = label
@@ -263,12 +267,17 @@ func _box(parent: Node, label: String, pos: Vector3, dimensions: Vector3, color:
         var mesh := BoxMesh.new()
         mesh.size = dimensions
         mesh_node.mesh = mesh
-        mesh_node.position = pos
+        mesh_node.position = Vector3.ZERO if is_wall else pos
         var mat := StandardMaterial3D.new()
         mat.albedo_color = color
         mat.roughness = 0.92
         mesh_node.material_override = mat
         body.add_child(mesh_node)
+        if is_wall:
+            body.set_script(PropScript)
+            var wall_yield := maxi(2, roundi(dimensions.x * dimensions.y * dimensions.z * 0.25))
+            body.call("setup", label, "stone", wall_yield, maxf(8.0, dimensions.length() * 2.2), self, "crushing", 2)
+            props.append(body)
         return body
     var visual := MeshInstance3D.new()
     var box_mesh := BoxMesh.new()
@@ -290,7 +299,8 @@ func _make_prop(label: String, resource: String, amount: int, hits: float, pos: 
     var body := StaticBody3D.new()
     body.set_script(PropScript)
     body.position = pos
-    body.call("setup", label, resource, amount, hits, self)
+    var required_type := "chopping" if resource == "wood" else "mining" if resource == "stone" else "prying" if resource in ["scrap", "fuel"] else "cutting"
+    body.call("setup", label, resource, amount, hits, self, required_type, 1)
     var collision := CollisionShape3D.new()
     var shape := BoxShape3D.new()
     shape.size = dimensions
@@ -548,29 +558,19 @@ func _build_ui() -> void:
     layer.add_child(camera_joystick)
     camera_joystick.vector_changed.connect(_on_camera_joystick_changed)
 
-    # Thumb cluster to the left of the camera stick: big attack button with the
-    # context action above it, and a row of secondary buttons.
-    var attack_button := _make_ui_button(layer, "⚔\nАТАКА", Vector2.ZERO, Vector2(116, 116))
-    attack_button.add_theme_font_size_override("font_size", 19)
-    _place_bottom_right(attack_button, 246.0, 30.0)
-    attack_button.button_down.connect(func() -> void:
-        attack_held = true
-        player.call("perform_attack"))
-    attack_button.button_up.connect(func() -> void: attack_held = false)
-    action_button = _make_ui_button(layer, "ДЕЙСТВИЕ", Vector2.ZERO, Vector2(116, 84))
+    # One large contextual action surface: attack, gather, salvage, pickup or interact.
+    # Sprint is automatic when the movement stick is pushed into its outer ring.
+    action_button = _make_ui_button(layer, "ДЕЙСТВИЕ", Vector2.ZERO, Vector2(116, 96))
     action_button.add_theme_font_size_override("font_size", 16)
-    _place_bottom_right(action_button, 246.0, 156.0)
-    action_button.pressed.connect(interact)
-    var run_button := _make_ui_button(layer, "⇧\nБЕГ", Vector2.ZERO, Vector2(84, 72))
-    _place_bottom_right(run_button, 372.0, 30.0)
-    run_button.button_down.connect(_set_touch_sprint.bind(true))
-    run_button.button_up.connect(_set_touch_sprint.bind(false))
-    var sneak_button := _make_ui_button(layer, "▼\nТИШЕ", Vector2.ZERO, Vector2(84, 72))
+    _place_bottom_right(action_button, 246.0, 52.0)
+    action_button.button_down.connect(_context_action_down)
+    action_button.button_up.connect(_context_action_up)
+    sneak_button = _make_ui_button(layer, "▼\nТИШЕ", Vector2.ZERO, Vector2(84, 72))
     sneak_button.toggle_mode = true
     _place_bottom_right(sneak_button, 466.0, 30.0)
     sneak_button.toggled.connect(func(on: bool) -> void:
-        player.set("is_sneaking", on)
-        show_message("Крадёшься: враги замечают хуже" if on else "Обычный шаг"))
+        if player:
+            player.call("set_sneaking", on))
     var top_extra := [["▤\nРЮКЗАК", 4, toggle_inventory], ["▣\nСЕЙВ", 5, save_game]]
     for entry in top_extra:
         var tb := _make_ui_button(layer, String(entry[0]), Vector2.ZERO, Vector2(76, 62))
@@ -844,7 +844,7 @@ func _refresh_context_hint() -> void:
     if not context_label or not player:
         return
     var nearest_enemy: Node = null
-    var enemy_distance := 2.6
+    var enemy_distance := 3.2
     for enemy in infected:
         if is_instance_valid(enemy):
             var current_enemy_distance: float = player.global_position.distance_to(enemy.global_position)
@@ -852,7 +852,7 @@ func _refresh_context_hint() -> void:
                 enemy_distance = current_enemy_distance
                 nearest_enemy = enemy
     if nearest_enemy:
-        _set_hint("Враг: %s" % String(nearest_enemy.get("display_name")), "ДЕЙСТВИЕ")
+        _set_hint("Атаковать: %s" % String(nearest_enemy.get("display_name")), "АТАКА")
         return
     var nearest_drop: Dictionary = {}
     var drop_distance := 2.2
@@ -869,9 +869,9 @@ func _refresh_context_hint() -> void:
     var nearest_prop: Node = _harvest_target(3.2)
     if nearest_prop:
         if nearest_prop.is_in_group("choppable"):
-            _set_hint("Дерево: бей АТАКОЙ или кнопкой РУБИТЬ", "РУБИТЬ")
+            _set_hint("Срубить дерево · нужен рубящий инструмент", "РУБИТЬ")
         else:
-            _set_hint("Разобрать: %s (АТАКА или РАЗОБРАТЬ)" % nearest_prop.object_name, "РАЗОБРАТЬ")
+            _set_hint("Разобрать: %s" % nearest_prop.object_name, "РАЗОБРАТЬ")
     elif world and not world.call("nearest_note", player.global_position).is_empty():
         _set_hint("Прочитать: %s" % String(world.call("nearest_note", player.global_position)["data"]["title"]), "ЧИТАТЬ")
     elif player.global_position.distance_to(workbench_position) < 3.0:
@@ -928,6 +928,33 @@ func _collect_nearest_drop() -> bool:
         show_message("Подобрано: %s ×%d" % [String(ID.RES_LABELS.get(str(drop.resource), str(drop.resource))), int(drop.amount)])
     return true
 
+func _nearest_enemy(max_distance: float) -> Node:
+    var nearest: Node = null
+    var best := max_distance
+    for enemy in infected:
+        if is_instance_valid(enemy) and not enemy.get("dead"):
+            var distance: float = player.global_position.distance_to(enemy.global_position)
+            if distance < best:
+                best = distance
+                nearest = enemy
+    return nearest
+
+func _context_action_down() -> void:
+    if not player:
+        return
+    if _nearest_enemy(3.2) != null:
+        attack_held = true
+        player.call("perform_attack")
+    else:
+        interact()
+
+func _context_action_up() -> void:
+    attack_held = false
+
+func sync_sneak_button(active: bool) -> void:
+    if is_instance_valid(sneak_button):
+        sneak_button.set_pressed_no_signal(active)
+
 func _set_touch_sprint(active: bool) -> void:
     if player:
         player.touch_sprinting = active
@@ -942,6 +969,9 @@ func _on_camera_joystick_changed(value: Vector2) -> void:
 
 func interact() -> void:
     if not player:
+        return
+    if _nearest_enemy(3.2) != null:
+        player.call("perform_attack")
         return
     if expansion and expansion.call("try_interact"):
         return
@@ -990,8 +1020,11 @@ func _harvest_target(max_dist: float) -> Node:
 
 func _harvest_hit(target: Node) -> void:
     if target.is_in_group("choppable"):
-        var power: float = float(progress.call("harvest_power", "wood"))
-        progress.call("wear_for_harvest")
+        var power: float = float(progress.call("harvest_power_for", "chopping", 1))
+        if power <= 0.0:
+            show_message("Нужен рубящий инструмент: топор или бензопила.")
+            return
+        progress.call("wear_for_harvest", "chopping")
         var hp: float = float(target.get_meta("hp")) - power
         target.set_meta("hp", hp)
         var vis = target.get_meta("visual")
