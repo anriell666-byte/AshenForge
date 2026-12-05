@@ -4,6 +4,7 @@ extends RefCounted
 ## cheap on mobile; grass and flowers are MultiMesh batches.
 
 const LP = preload("res://scripts/lowpoly.gd")
+const PropScript = preload("res://scripts/destructible.gd")
 
 const PINE_GREENS := [Color(0.12, 0.26, 0.17), Color(0.15, 0.31, 0.19), Color(0.10, 0.22, 0.15), Color(0.18, 0.33, 0.20)]
 const LEAF_GREENS := [Color(0.20, 0.35, 0.20), Color(0.26, 0.40, 0.22), Color(0.16, 0.30, 0.18), Color(0.30, 0.40, 0.20)]
@@ -131,21 +132,28 @@ static func bush(parent: Node, pos: Vector3, s: float = 1.0) -> void:
 
 static func rock_cluster(parent: Node, origin: Vector3, s: float = 1.0) -> void:
     var rng := _rng_for(origin, 5)
-    var b := LP.new()
     for i in range(5):
         var p := Vector3(float(i % 3) * 0.7 - 0.6, 0.0, float(i / 3) * 0.7 - 0.35) * s
         var r := (0.38 + rng.randf() * 0.26) * s
-        b.blob(p + Vector3(0, r * 0.45, 0), Vector3(r, r * 0.7, r * (0.8 + rng.randf() * 0.35)), STONE[rng.randi() % STONE.size()], 2, 6)
+        var dims := Vector3(r, r * 0.7, r * (0.8 + rng.randf() * 0.35))
+        var color: Color = STONE[rng.randi() % STONE.size()]
+        var art := LP.new()
+        art.jitter = 0.055
+        art.blob(Vector3(0, r * 0.45, 0), dims, color, 2, 6)
         var body := StaticBody3D.new()
+        body.set_script(PropScript)
         body.position = origin + p
+        body.call("setup", "Каменный обломок", "stone", 2, 4.0 + r * 3.0, parent, "mining", 1)
         var cs := CollisionShape3D.new()
         var shape := SphereShape3D.new()
         shape.radius = r * 0.85
         cs.shape = shape
         cs.position.y = r * 0.4
         body.add_child(cs)
+        body.add_child(art.to_node("MineableRock"))
         parent.add_child(body)
-    _finish(parent, b, "Rocks", origin)
+        var game_props: Array = parent.get("props")
+        game_props.append(body)
 
 static func _forest(root: Node3D) -> void:
     var rng := RandomNumberGenerator.new()
