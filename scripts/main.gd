@@ -252,14 +252,31 @@ func _scatter_trees() -> void:
 func _box(parent: Node, label: String, pos: Vector3, dimensions: Vector3, color: Color, solid: bool) -> Node3D:
     if solid:
         var body := StaticBody3D.new()
-        var is_wall := label.to_lower().contains("wall")
-        if is_wall:
+        var label_lower := label.to_lower()
+        var break_type := ""
+        var salvage_resource := ""
+        var required_level := 1
+        if label_lower.contains("wall"):
+            break_type = "crushing"
+            salvage_resource = "stone"
+            required_level = 2
+        elif label_lower.contains("chassis") or label_lower.contains("cabin shell") or label_lower.contains("hood") or label_lower.contains("bumper"):
+            break_type = "prying"
+            salvage_resource = "scrap"
+        elif label_lower.contains("fence"):
+            break_type = "chopping"
+            salvage_resource = "wood"
+        elif label_lower.contains("rubble"):
+            break_type = "mining"
+            salvage_resource = "stone"
+        var is_breakable := break_type != ""
+        if is_breakable:
             body.position = pos
         var collision := CollisionShape3D.new()
         var shape := BoxShape3D.new()
         shape.size = dimensions
         collision.shape = shape
-        collision.position = Vector3.ZERO if is_wall else pos
+        collision.position = Vector3.ZERO if is_breakable else pos
         body.add_child(collision)
         parent.add_child(body)
         body.name = label
@@ -267,12 +284,12 @@ func _box(parent: Node, label: String, pos: Vector3, dimensions: Vector3, color:
         wall_art.jitter = 0.012
         wall_art.box(Vector3.ZERO, dimensions, color)
         var mesh_node: MeshInstance3D = wall_art.to_node(label + " low-poly")
-        mesh_node.position = Vector3.ZERO if is_wall else pos
+        mesh_node.position = Vector3.ZERO if is_breakable else pos
         body.add_child(mesh_node)
-        if is_wall:
+        if is_breakable:
             body.set_script(PropScript)
-            var wall_yield := maxi(2, roundi(dimensions.x * dimensions.y * dimensions.z * 0.25))
-            body.call("setup", label, "stone", wall_yield, maxf(8.0, dimensions.length() * 2.2), self, "crushing", 2)
+            var salvage_amount := maxi(2, roundi(dimensions.x * dimensions.y * dimensions.z * 0.25))
+            body.call("setup", label, salvage_resource, salvage_amount, maxf(8.0, dimensions.length() * 2.2), self, break_type, required_level)
             props.append(body)
         return body
     var detail_art := LPoly.new()
