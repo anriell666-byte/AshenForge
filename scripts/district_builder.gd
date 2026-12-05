@@ -340,10 +340,12 @@ static func lamp(ctx: Ctx, x: float, z: float, col: Color = Color(1.0, 0.82, 0.4
     art.frustum(Vector3.ZERO, 2.8, 0.1, 0.1, 0.07, 0.07, 5, Color(0.2, 0.2, 0.22))
     var glow_art := LP.new()
     glow_art.blob(Vector3(0, 2.95, 0), Vector3(0.22, 0.16, 0.22), col, 1, 5)
+    var extras: Array[Node3D] = []
+    extras.append(glow_art.to_node("LampGlow", LP.glow_material(2.0)))
     var shape := CylinderShape3D.new()
     shape.radius = 0.12
     shape.height = 2.8
-    _add_breakable(ctx, "Фонарь_%d_%d" % [roundi(x), roundi(z)], Vector3(x, 0, z), art.to_node("SalvageLamp"), shape, Vector3(0, 1.4, 0), "scrap", 2, 7.0, "prying", 1, 0.0, [glow_art.to_node("LampGlow", LP.glow_material(2.0))])
+    _add_breakable(ctx, "Фонарь_%d_%d" % [roundi(x), roundi(z)], Vector3(x, 0, z), art.to_node("SalvageLamp"), shape, Vector3(0, 1.4, 0), "scrap", 2, 7.0, "prying", 1, 0.0, extras)
 
 static func gravestone(ctx: Ctx, x: float, z: float, yaw: float) -> void:
     var art := LP.new()
