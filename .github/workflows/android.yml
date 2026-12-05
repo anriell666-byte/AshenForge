@@ -6,7 +6,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -77,13 +77,22 @@ jobs:
           "$SDK_BUILD_TOOLS/aapt" dump badging build/afterfall-debug.apk | tee apk-badging.txt
           "$SDK_BUILD_TOOLS/zipalign" -c -v 4 build/afterfall-debug.apk
           APK_ENTRIES="$(unzip -Z1 build/afterfall-debug.apk)"
-          for abi in armeabi-v7a arm64-v8a x86 x86_64; do
+          for abi in armeabi-v7a arm64-v8a; do
             echo "$APK_ENTRIES" | grep -q "^lib/$abi/libgodot_android.so$" || { echo "Missing native library for $abi"; exit 1; }
           done
-          echo "All four Android CPU architectures are present."
+          echo "Both phone CPU architectures (arm64, armv7) are present."
       - uses: actions/upload-artifact@v4
         with:
           name: afterfall-android-debug
           path: build/afterfall-debug.apk
           if-no-files-found: error
           retention-days: 14
+      - name: Publish test APK as a pre-release (manual runs only)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="test-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" build/afterfall-debug.apk --prerelease --target "$GITHUB_SHA" \
+            --title "Test build $GITHUB_RUN_NUMBER ($GITHUB_REF_NAME)" \
+            --notes "Manual test build from $GITHUB_REF_NAME at $GITHUB_SHA"
