@@ -9,6 +9,8 @@ const HERO_FEMALE := "res://assets/models/hero/char/Superhero_Female_FullBody.gl
 const HERO_ANIMS := "res://assets/models/hero/anims.glb"
 const MONSTER_DIR := "res://assets/models/monsters/"
 const HB = preload("res://scripts/human_builder.gd")
+const MB = preload("res://scripts/monster_builder.gd")
+const LP = preload("res://scripts/lowpoly.gd")
 const MD = preload("res://scripts/monster_data.gd")
 const GM = preload("res://scripts/gear_models.gd")
 const KH = preload("res://scripts/kit_hero.gd")
@@ -233,8 +235,53 @@ static func _flatten(node: Node) -> void:
 
 # ------------------------------------------------------------------ hero
 static func build_hero(raw_opts: Dictionary, gear: Dictionary = {}) -> Dictionary:
-    if KH.has_assets():
-        return KH.build(raw_opts, gear)
+    # AFTERFALL's hero is built from our own modular low-poly geometry. External
+    # Quaternius/kit rigs remain in the project only as optional source references.
+    var built: Dictionary = HB.build(raw_opts)
+    var root: Node3D = built["model"]
+    _attach_procedural_gear(root, gear)
+    return built
+
+static func _attach_procedural_gear(root: Node3D, gear: Dictionary) -> void:
+    var head_data: Dictionary = ID.item(String(gear.get("head", "")))
+    if not head_data.is_empty():
+        var head := GM.head_item(String(head_data.get("look", "")), head_data.get("color", Color.WHITE))
+        if head != null:
+            head.position = Vector3(0, 1.73, 0)
+            root.add_child(head)
+    var back_data: Dictionary = ID.item(String(gear.get("back", "")))
+    if not back_data.is_empty():
+        var pack := GM.back_item(String(back_data.get("look", "")), back_data.get("color", Color.WHITE))
+        if pack != null:
+            pack.position = Vector3(0, 1.02, 0.17)
+            root.add_child(pack)
+    var held_id := String(gear.get("weapon", ""))
+    if held_id == "":
+        held_id = String(gear.get("tool", ""))
+    if held_id != "":
+        var held := GM.hand_item(held_id)
+        if held != null:
+            held.position = Vector3(0.34, 1.02, -0.02)
+            held.rotation.z = -0.12
+            root.add_child(held)
+    var body_data: Dictionary = ID.item(String(gear.get("body", "")))
+    if not body_data.is_empty():
+        var vest := LP.new()
+        vest.jitter = 0.018
+        var armor_color: Color = body_data.get("color", Color(0.2, 0.24, 0.22))
+        vest.box(Vector3(0, 1.2, -0.135), Vector3(0.34, 0.42, 0.09), armor_color)
+        vest.box(Vector3(0, 1.43, -0.105), Vector3(0.42, 0.08, 0.08), armor_color.darkened(0.18))
+        for side in [-1.0, 1.0]:
+            vest.box(Vector3(side * 0.19, 1.32, -0.09), Vector3(0.08, 0.28, 0.07), armor_color.darkened(0.12))
+        root.add_child(vest.to_node("SurvivorArmor"))
+    var leg_data: Dictionary = ID.item(String(gear.get("legs", "")))
+    if not leg_data.is_empty():
+        var guards := LP.new()
+        guards.jitter = 0.012
+        var guard_color: Color = leg_data.get("color", Color(0.28, 0.3, 0.2))
+        for side in [-1.0, 1.0]:
+            guards.box(Vector3(side * 0.105, 0.62, -0.085), Vector3(0.09, 0.24, 0.045), guard_color)
+        root.add_child(guards.to_node("LegArmor"))
     var o := HB.sanitize(raw_opts)
     var female: bool = int(o["gender"]) == 1
     var scene := load(HERO_FEMALE if female else HERO_MALE) as PackedScene
@@ -374,6 +421,8 @@ static func model_key_for(id: String) -> String:
 
 ## Returns {} when the monster should keep its procedural model.
 static func build_monster(id: String) -> Dictionary:
+    # All infected and bosses use our own generated low-poly silhouettes and details.
+    return MB.build(id)
     if not has_assets():
         return {}
     var p: Dictionary = MD.get_monster(id)
