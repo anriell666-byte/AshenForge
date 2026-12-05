@@ -1,10 +1,9 @@
 name: AFTERFALL Android APK
-# Temporary branch-only validation; restored to main-only after this run.
 
 on:
   workflow_dispatch:
   push:
-    branches: [main, claude/lowpoly-overhaul]
+    branches: [main]
 
 permissions:
   contents: write
