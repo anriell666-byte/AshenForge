@@ -876,7 +876,10 @@ func _refresh_context_hint() -> void:
         if nearest_prop.is_in_group("choppable"):
             _set_hint("Срубить дерево · нужен рубящий инструмент", "РУБИТЬ")
         else:
-            _set_hint("Разобрать: %s" % nearest_prop.object_name, "РАЗОБРАТЬ")
+            var required_type := String(nearest_prop.get("required_tool_type"))
+            var required_level := int(nearest_prop.get("required_tool_level"))
+            var tool_label := String(progress.call("tool_name_for_type", required_type)) if progress else "инструмент"
+            _set_hint("Разобрать: %s · %s ур. %d+" % [nearest_prop.object_name, tool_label, required_level], "РАЗОБРАТЬ")
     elif world and not world.call("nearest_note", player.global_position).is_empty():
         _set_hint("Прочитать: %s" % String(world.call("nearest_note", player.global_position)["data"]["title"]), "ЧИТАТЬ")
     elif player.global_position.distance_to(workbench_position) < 3.0:
