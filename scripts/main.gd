@@ -268,7 +268,7 @@ func _box(parent: Node, label: String, pos: Vector3, dimensions: Vector3, color:
         var break_type := "prying"
         var salvage_resource := "scrap"
         var required_level := 1
-        if label_lower.contains("floor") or label_lower.contains("ground") or label_lower.contains("road"):
+        if label_lower.contains("floor") or label_lower.contains("ground") or label_lower == "road":
             break_type = ""
         elif label_lower.contains("wall") and not label_lower.contains("shelf"):
             break_type = "crushing"
