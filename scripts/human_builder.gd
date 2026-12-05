@@ -159,6 +159,33 @@ static func build(raw_opts: Dictionary) -> Dictionary:
     root.add_child(leg_l)
     root.add_child(leg_r)
 
+    # Survivor field kit: layered harness, utility belt, radio, pouches and worn patches.
+    # Kept in one low-poly mesh so the extra silhouette costs only one draw call.
+    var kit := LP.new()
+    kit.jitter = 0.008
+    var webbing := Color(0.19, 0.23, 0.20)
+    var leather := Color(0.24, 0.17, 0.12)
+    var metal := Color(0.48, 0.46, 0.37)
+    # Shoulder harness and reinforced chest panels.
+    kit.limb_between(Vector3(-shoulder * 0.72, 1.48, -depth * 0.86), Vector3(-0.10, 1.02, -depth * 1.10), 0.025, 0.021, webbing, 5)
+    kit.limb_between(Vector3(shoulder * 0.72, 1.48, -depth * 0.86), Vector3(0.10, 1.02, -depth * 1.10), 0.025, 0.021, webbing, 5)
+    kit.limb_between(Vector3(-0.10, 1.02, -depth * 1.10), Vector3(0.10, 1.02, -depth * 1.10), 0.018, 0.018, webbing, 5)
+    kit.box(Vector3(-0.12, 1.22, -depth * 1.10), Vector3(0.12, 0.17, 0.026), top_col.darkened(0.16))
+    kit.box(Vector3(0.12, 1.22, -depth * 1.10), Vector3(0.12, 0.17, 0.026), top_col.darkened(0.16))
+    # Belt, buckle and asymmetrical utility pouches.
+    kit.box(Vector3(0, 0.91, -depth * 1.02), Vector3(hip * 1.9, 0.075, 0.055), leather)
+    kit.box(Vector3(0, 0.91, -depth * 1.26), Vector3(0.075, 0.075, 0.018), metal)
+    kit.box(Vector3(-hip * 0.83, 0.99, -depth * 1.02), Vector3(0.13, 0.19, 0.11), leather)
+    kit.box(Vector3(hip * 0.82, 0.99, -depth * 1.02), Vector3(0.15, 0.22, 0.12), webbing)
+    kit.box(Vector3(hip * 0.82, 1.0, -depth * 1.16), Vector3(0.11, 0.045, 0.018), metal)
+    # Radio, aerial and stitched repair patch.
+    kit.box(Vector3(-shoulder * 0.76, 1.39, -depth * 1.14), Vector3(0.09, 0.15, 0.06), Color(0.13, 0.17, 0.16))
+    kit.limb_between(Vector3(-shoulder * 0.76, 1.47, -depth * 1.12), Vector3(-shoulder * 0.82, 1.61, -depth * 1.08), 0.008, 0.004, metal, 4)
+    kit.box(Vector3(0.17, 1.36, -depth * 1.08), Vector3(0.11, 0.09, 0.018), Color(0.62, 0.49, 0.29))
+    for k in range(3):
+        kit.box(Vector3(0.17, 1.33 + float(k) * 0.025, -depth * 1.095), Vector3(0.075, 0.006, 0.006), Color(0.24, 0.20, 0.14))
+    root.add_child(kit.to_node("SurvivorFieldKit"))
+
     if female:
         root.scale = Vector3(0.97, 0.95, 0.97)
     return {"model": root, "limbs": [arm_r, arm_l, leg_l, leg_r], "rest": [0.0, 0.0, 0.0, 0.0]}
@@ -184,6 +211,10 @@ static func _build_arm(side: float, shoulder: float, bw: float, skin: Color, shi
         b.frustum(Vector3(0, -0.57, 0), 0.41, r1 - 0.008, r1 - 0.008, r0 - 0.004, r0 - 0.004, 6, skin, Vector2.ZERO, 0.0, false)
     b.blob(Vector3(0, -0.62, 0.0), Vector3(0.042, 0.058, 0.032), skin, 2, 6)
     b.box(Vector3(side * -0.034, -0.64, -0.02), Vector3(0.018, 0.04, 0.02), skin.darkened(0.04))
+    # Reinforced elbow and wrist wrap, with a fingerless field glove.
+    b.blob(Vector3(0, -0.31, -0.006), Vector3(0.057, 0.075, 0.052), shirt.darkened(0.18), 2, 6)
+    b.frustum(Vector3(0, -0.53, 0), 0.055, r1 * 1.12, r1 * 1.12, r1 * 1.12, r1 * 1.12, 7, Color(0.20, 0.22, 0.19))
+    b.blob(Vector3(0, -0.64, -0.008), Vector3(0.047, 0.038, 0.04), Color(0.22, 0.19, 0.15), 2, 6)
     pivot.add_child(b.to_node("Arm"))
     return pivot
 
@@ -208,6 +239,10 @@ static func _build_leg(side: float, hip: float, bw: float, skin: Color, pants: C
     b.box(Vector3(0, -0.905, -0.045), Vector3(0.105, 0.06, 0.27), shoe)
     b.box(Vector3(0, -0.935, -0.045), Vector3(0.11, 0.025, 0.285), shoe.darkened(0.45))
     b.box(Vector3(0, -0.88, -0.17), Vector3(0.08, 0.04, 0.06), shoe.lightened(0.08))
+    # Boot toe cap, heel guard and a small knee reinforcement panel.
+    b.box(Vector3(0, -0.87, -0.205), Vector3(0.085, 0.035, 0.018), shoe.lightened(0.16))
+    b.box(Vector3(0, -0.47, -0.085), Vector3(0.12, 0.16, 0.035), pants.darkened(0.18))
+    b.box(Vector3(0, -0.39, -0.108), Vector3(0.08, 0.025, 0.012), pants.lightened(0.12))
     pivot.add_child(b.to_node("Leg"))
     return pivot
 
