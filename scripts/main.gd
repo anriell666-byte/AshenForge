@@ -1334,7 +1334,7 @@ func _load_game() -> void:
     skill_points = int(parsed.get("skill_points", 0))
     carry_capacity = maxf(10.0, float(parsed.get("carry_capacity", carry_capacity)))
     player.move_speed = maxf(1.0, float(parsed.get("move_speed", player.move_speed)))
-    player.sprint_speed = maxf(player.move_speed, float(parsed.get("sprint_speed", player.sprint_speed)))
+    player.sprint_speed = maxf(7.4, float(parsed.get("sprint_speed", player.sprint_speed)))
     player.equipped_weapon = str(parsed.get("equipped_weapon", ""))
     player.equipped_tool = str(parsed.get("equipped_tool", ""))
     player.camera_yaw = float(parsed.get("camera_yaw", 0.0))
