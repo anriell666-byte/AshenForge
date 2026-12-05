@@ -174,37 +174,66 @@ static func _wall_z(ctx: Ctx, x: float, cz: float, d: float, t: float, h: float,
 
 # ---------------------------------------------------------------- vegetation / props
 static func pine(ctx: Ctx, x: float, z: float, s: float) -> void:
-    ctx.decor.push(Vector3(x, 0, z), Vector3(0, ctx.rng.randf() * 360.0, 0))
-    ctx.decor.frustum(Vector3.ZERO, 1.7 * s, 0.3 * s, 0.3 * s, 0.19 * s, 0.19 * s, 6, EnvArt.BARK)
+    var yaw := ctx.rng.randf() * TAU
+    var art := LP.new()
+    art.jitter = 0.035
+    art.push(Vector3.ZERO, Vector3(0, rad_to_deg(yaw), 0))
+    art.frustum(Vector3.ZERO, 1.7 * s, 0.3 * s, 0.3 * s, 0.19 * s, 0.19 * s, 6, EnvArt.BARK)
     for i in range(4):
         var r := (1.7 - 0.34 * float(i)) * s
         var col: Color = EnvArt.PINE_GREENS[ctx.rng.randi() % EnvArt.PINE_GREENS.size()]
-        ctx.decor.frustum(Vector3(0, (1.1 + 0.95 * float(i)) * s, 0), 1.45 * s, r, r, 0.12 * s, 0.12 * s, 7, col, Vector2.ZERO, ctx.rng.randf() * 50.0)
-    ctx.decor.pop()
-    _shape_cyl(ctx, Vector3(x, 0, z), 0.4 * s, 3.0)
+        art.frustum(Vector3(0, (1.1 + 0.95 * float(i)) * s, 0), 1.45 * s, r, r, 0.12 * s, 0.12 * s, 7, col, Vector2.ZERO, ctx.rng.randf() * 50.0)
+    art.pop()
+    var visual := art.to_node("ChoppablePine")
+    visual.position = Vector3(x, 0, z)
+    ctx.root.add_child(visual)
+    var body := StaticBody3D.new()
+    body.position = Vector3(x, 0, z)
+    body.add_to_group("choppable")
+    body.set_meta("visual", visual)
+    body.set_meta("hp", 5.0)
+    var cs := CollisionShape3D.new()
+    var shape := CylinderShape3D.new()
+    shape.radius = 0.4 * s
+    shape.height = 3.0
+    cs.shape = shape
+    cs.position.y = 1.5
+    body.add_child(cs)
+    ctx.root.add_child(body)
 
 static func oak(ctx: Ctx, x: float, z: float, s: float) -> void:
-    ctx.decor.push(Vector3(x, 0, z), Vector3(0, ctx.rng.randf() * 360.0, 0))
-    ctx.decor.frustum(Vector3.ZERO, 2.3 * s, 0.34 * s, 0.34 * s, 0.22 * s, 0.22 * s, 7, EnvArt.BARK.lightened(0.05))
-    for i in range(5):
-        var a := float(i) * TAU / 5.0 + ctx.rng.randf() * 0.5
-        var col: Color = Color(0.17, 0.30, 0.19).lerp(Color(0.26, 0.38, 0.22), ctx.rng.randf())
-        var rad := (1.05 + ctx.rng.randf() * 0.3) * s
-        ctx.decor.blob(Vector3(cos(a) * 0.8 * s, (2.9 + ctx.rng.randf() * 0.6) * s, sin(a) * 0.8 * s), Vector3(rad, rad * 0.8, rad), col, 2, 6)
-    ctx.decor.blob(Vector3(0, 3.6 * s, 0), Vector3(1.2 * s, 0.95 * s, 1.2 * s), Color(0.20, 0.34, 0.20), 2, 7)
-    ctx.decor.pop()
-    _shape_cyl(ctx, Vector3(x, 0, z), 0.42 * s, 3.0)
-
-static func dead_tree(ctx: Ctx, x: float, z: float, s: float, wood: Color = Color(0.30, 0.26, 0.22)) -> void:
-    ctx.decor.push(Vector3(x, 0, z), Vector3(0, ctx.rng.randf() * 360.0, 0))
-    ctx.decor.frustum(Vector3.ZERO, 3.4 * s, 0.3 * s, 0.3 * s, 0.1 * s, 0.1 * s, 5, wood)
-    for i in range(5):
-        var y := (1.2 + float(i) * 0.42) * s
-        var a := float(i) * 2.4 + ctx.rng.randf()
-        var ln := (1.0 - float(i) * 0.1) * s
-        ctx.decor.limb_between(Vector3(0, y, 0), Vector3(cos(a) * ln, y + 0.7 * s, sin(a) * ln), 0.08 * s, 0.025 * s, wood.darkened(0.1), 4)
-    ctx.decor.pop()
-    _shape_cyl(ctx, Vector3(x, 0, z), 0.32 * s, 2.5)
+    var yaw := ctx.rng.randf() * TAU
+    var art := LP.new()
+    art.jitter = 0.04
+    art.push(Vector3.ZERO, Vector3(0, rad_to_deg(yaw), 0))
+    art.frustum(Vector3.ZERO, 2.3 * s, 0.34 * s, 0.34 * s, 0.22 * s, 0.22 * s, 7, EnvArt.BARK.lightened(0.05))
+    art.limb_between(Vector3(0, 1.7 * s, 0), Vector3(-0.8 * s, 2.7 * s, 0.2 * s), 0.12 * s, 0.07 * s, EnvArt.BARK, 5)
+    art.limb_between(Vector3(0, 1.9 * s, 0), Vector3(0.7 * s, 2.8 * s, -0.2 * s), 0.11 * s, 0.07 * s, EnvArt.BARK, 5)
+    var autumn := ctx.rng.randf() < 0.22
+    for i in range(6):
+        var a := float(i) * TAU / 6.0 + ctx.rng.randf() * 0.5
+        var palette: Array = EnvArt.LEAF_AUTUMN if (autumn and i % 2 == 0) else EnvArt.LEAF_GREENS
+        var col: Color = palette[ctx.rng.randi() % palette.size()]
+        var rad := (1.1 + ctx.rng.randf() * 0.35) * s
+        art.blob(Vector3(cos(a) * 0.85 * s, (2.9 + ctx.rng.randf() * 0.7) * s, sin(a) * 0.85 * s), Vector3(rad, rad * 0.82, rad), col, 3, 7)
+    art.blob(Vector3(0, 3.7 * s, 0), Vector3(1.25 * s, 1.0 * s, 1.25 * s), EnvArt.LEAF_GREENS[ctx.rng.randi() % EnvArt.LEAF_GREENS.size()], 3, 7)
+    art.pop()
+    var visual := art.to_node("ChoppableOak")
+    visual.position = Vector3(x, 0, z)
+    ctx.root.add_child(visual)
+    var body := StaticBody3D.new()
+    body.position = Vector3(x, 0, z)
+    body.add_to_group("choppable")
+    body.set_meta("visual", visual)
+    body.set_meta("hp", 5.0)
+    var cs := CollisionShape3D.new()
+    var shape := CylinderShape3D.new()
+    shape.radius = 0.42 * s
+    shape.height = 3.0
+    cs.shape = shape
+    cs.position.y = 1.5
+    body.add_child(cs)
+    ctx.root.add_child(body)
 
 static func rocks(ctx: Ctx, x: float, z: float, s: float, solid: bool = true, tint: float = 0.0) -> void:
     if solid:
