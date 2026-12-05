@@ -1,6 +1,7 @@
 extends Node
 const CreatorScript = preload("res://scripts/character_creator.gd")
 const EnvArt = preload("res://scripts/environment_art.gd")
+const WorldDetail = preload("res://scripts/world_detail.gd")
 var game
 var survivor
 
@@ -12,6 +13,7 @@ func setup(owner, player_node) -> void:
     _dress_greywood()
     _add_world_art_pass()
     EnvArt.populate(game)
+    WorldDetail.decorate_greywood(game)
     _replace_survivor_placeholder()
 
 func _repair_building_shells() -> void:
@@ -263,6 +265,7 @@ func _add_vehicle(origin: Vector3, yaw: float, paint: Color) -> void:
     for z in [-0.58,0.58]:
         _box(car,"Broken headlamp",Vector3(-2.08,0.82,z),Vector3(0.06,0.22,0.34),Color(0.66,0.56,0.34),false)
     _box(car,"Rust patch",Vector3(0.9,1.1,0.94),Vector3(0.72,0.16,0.035),Color(0.32,0.16,0.09),false)
+    WorldDetail.decorate_vehicle(car, paint)
 
 func _add_fence_line(origin: Vector3, count: int, direction: Vector3) -> void:
     for i in range(count):
