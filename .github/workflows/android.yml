@@ -3,7 +3,7 @@ name: AFTERFALL Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, claude/lowpoly-overhaul]
+    branches: [main]
 
 permissions:
   contents: write
