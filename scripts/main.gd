@@ -263,15 +263,11 @@ func _box(parent: Node, label: String, pos: Vector3, dimensions: Vector3, color:
         body.add_child(collision)
         parent.add_child(body)
         body.name = label
-        var mesh_node := MeshInstance3D.new()
-        var mesh := BoxMesh.new()
-        mesh.size = dimensions
-        mesh_node.mesh = mesh
+        var wall_art := LPoly.new()
+        wall_art.jitter = 0.012
+        wall_art.box(Vector3.ZERO, dimensions, color)
+        var mesh_node: MeshInstance3D = wall_art.to_node(label + " low-poly")
         mesh_node.position = Vector3.ZERO if is_wall else pos
-        var mat := StandardMaterial3D.new()
-        mat.albedo_color = color
-        mat.roughness = 0.92
-        mesh_node.material_override = mat
         body.add_child(mesh_node)
         if is_wall:
             body.set_script(PropScript)
@@ -279,15 +275,11 @@ func _box(parent: Node, label: String, pos: Vector3, dimensions: Vector3, color:
             body.call("setup", label, "stone", wall_yield, maxf(8.0, dimensions.length() * 2.2), self, "crushing", 2)
             props.append(body)
         return body
-    var visual := MeshInstance3D.new()
-    var box_mesh := BoxMesh.new()
-    box_mesh.size = dimensions
-    visual.mesh = box_mesh
+    var detail_art := LPoly.new()
+    detail_art.jitter = 0.01
+    detail_art.box(Vector3.ZERO, dimensions, color)
+    var visual: MeshInstance3D = detail_art.to_node(label + " low-poly")
     visual.position = pos
-    var visual_mat := StandardMaterial3D.new()
-    visual_mat.albedo_color = color
-    visual_mat.roughness = 0.95
-    visual.material_override = visual_mat
     parent.add_child(visual)
     visual.name = label
     return visual
@@ -306,14 +298,10 @@ func _make_prop(label: String, resource: String, amount: int, hits: float, pos: 
     shape.size = dimensions
     collision.shape = shape
     body.add_child(collision)
-    var visual := MeshInstance3D.new()
-    var mesh := BoxMesh.new()
-    mesh.size = dimensions
-    visual.mesh = mesh
-    var mat := StandardMaterial3D.new()
-    mat.albedo_color = color
-    mat.roughness = 0.9
-    visual.material_override = mat
+    var prop_art := LPoly.new()
+    prop_art.jitter = 0.035
+    prop_art.box(Vector3.ZERO, dimensions, color)
+    var visual: MeshInstance3D = prop_art.to_node(label + " low-poly")
     body.add_child(visual)
     add_child(body)
     props.append(body)
