@@ -214,23 +214,55 @@ func wear(id: String, amount: float = 1.0) -> void:
         game.show_message("%s сломан. Почини его на верстаке." % String(ID.item(id)["name"]))
     mark_dirty()
 
-## Power of the best equipped item for breaking a material (wood/scrap/stone...).
-func harvest_power(material: String) -> float:
-    var best := 1.0
-    var mining_best := 0.34
+## Material-specific tools. A stronger item never substitutes for the wrong tool class.
+func tool_type_for_material(material: String) -> String:
+    match material:
+        "wood": return "chopping"
+        "stone": return "mining"
+        "scrap", "fuel": return "prying"
+        "plastic", "cloth", "food", "medicine": return "cutting"
+        _: return "crushing"
+
+func tool_name_for_type(tool_type: String) -> String:
+    match tool_type:
+        "chopping": return "топор или бензопила"
+        "prying": return "монтировка"
+        "mining": return "кирка"
+        "cutting": return "мачете"
+        "crushing": return "кувалда"
+        _: return "подходящий инструмент"
+
+func matching_harvest_tool(required_type: String, required_level: int = 1) -> String:
     for id in [equipped_tool, equipped_weapon]:
         if id == "" or not owned.has(id) or is_broken(id):
             continue
         var data: Dictionary = ID.item(id)
-        best = maxf(best, float(data.get("harvest", 1.0)))
-        mining_best = maxf(mining_best, float(data.get("mining", 0.34)))
-    return mining_best if material == "stone" else best
+        if String(data.get("tool_type", "")) != required_type:
+            continue
+        if int(owned[id].get("level", 1)) < required_level:
+            continue
+        return id
+    return ""
 
-func wear_for_harvest() -> void:
-    for id in [equipped_tool, equipped_weapon]:
-        if id != "" and owned.has(id) and ID.item(id).has("harvest"):
-            wear(id, 0.5)
-            return
+func harvest_power_for(required_type: String, required_level: int = 1) -> float:
+    var id := matching_harvest_tool(required_type, required_level)
+    if id == "":
+        return 0.0
+    var data: Dictionary = ID.item(id)
+    var level := int(owned[id].get("level", 1))
+    var base := float(data.get("mining", 0.0)) if required_type == "mining" else float(data.get("harvest", 0.0))
+    return base * ID.level_multiplier(level)
+
+func harvest_power(material: String) -> float:
+    return harvest_power_for(tool_type_for_material(material), 1)
+
+func wear_for_harvest(required_type: String = "") -> void:
+    var kind := required_type
+    if kind == "":
+        return
+    var id := matching_harvest_tool(kind, 1)
+    if id != "":
+        wear(id, 0.5)
 
 func use_consumable(id: String) -> bool:
     if int(stock.get(id, 0)) <= 0:
