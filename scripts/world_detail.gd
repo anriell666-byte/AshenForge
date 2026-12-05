@@ -85,13 +85,13 @@ static func _market_interior(root: Node3D) -> void:
     var labels := [Color(0.58,0.25,0.14), Color(0.34,0.43,0.27), Color(0.63,0.51,0.28), Color(0.24,0.34,0.43)]
     # Stock on both long shelves: jars, tins, cartons and empty gaps.
     for side in [-1.0, 1.0]:
-        var x := side * 3.7
+        var x: float = float(side) * 3.7
         for row in range(3):
             var z := -3.0 + float(row) * 1.0
             for col in range(4):
                 if (row + col) % 4 == 0:
                     continue
-                var xx := x + (float(col) - 1.5) * 0.09
+                var xx: float = x + (float(col) - 1.5) * 0.09
                 var yy := 0.55 + float(row) * 0.58
                 b.frustum(Vector3(xx, yy, z), 0.22, 0.065, 0.065, 0.06, 0.06, 7, labels[(row + col) % labels.size()])
                 b.frustum(Vector3(xx, yy + 0.22, z), 0.025, 0.067, 0.067, 0.067, 0.067, 7, METAL)
@@ -147,7 +147,7 @@ static func decorate_vehicle(car: Node3D, paint: Color) -> void:
     b.box(Vector3(-2.18, 0.45, 0), Vector3(0.018,0.055,0.34), Color(0.12,0.15,0.14))
     # Door seams, handles, side mirrors and damaged trim.
     for side in [-1.0,1.0]:
-        var z := side * 0.94
+        var z: float = float(side) * 0.94
         b.box(Vector3(-0.15,1.1,z),Vector3(0.035,0.62,0.025),trim)
         b.box(Vector3(0.95,1.08,z),Vector3(0.035,0.62,0.025),trim)
         b.box(Vector3(0.32,1.24,z * 1.025),Vector3(0.24,0.035,0.035),METAL)
@@ -160,7 +160,7 @@ static func decorate_vehicle(car: Node3D, paint: Color) -> void:
     # Wheel hubs and simple tread blocks.
     for x in [-1.35,1.35]:
         for side in [-1.0,1.0]:
-            var z := side * 1.075
+            var z: float = float(side) * 1.075
             b.frustum(Vector3(x,0.43,z),0.035,0.23,0.23,0.23,0.23,10,Color(0.36,0.37,0.34))
             b.blob(Vector3(x,0.43,z * 1.035),Vector3(0.075,0.075,0.025),Color(0.12,0.14,0.13),2,7)
             for tread in range(6):
