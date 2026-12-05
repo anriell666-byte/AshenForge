@@ -32,7 +32,7 @@ func damage_object() -> void:
             var needed := String(progress.call("tool_name_for_type", required_tool_type))
             main_game.call("show_message", "Нужен инструмент: %s · уровень %d+" % [needed, required_tool_level])
             return
-        progress.call("wear_for_harvest", required_tool_type)
+        progress.call("wear_for_harvest", required_tool_type, required_tool_level)
     durability -= damage
     if main_game:
         main_game.call("show_message", "%s: %d/%d" % [object_name, maxi(0, int(durability)), int(max_durability)])
