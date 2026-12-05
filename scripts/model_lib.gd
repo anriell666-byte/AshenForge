@@ -421,8 +421,10 @@ static func model_key_for(id: String) -> String:
 
 ## Returns {} when the monster should keep its procedural model.
 static func build_monster(id: String) -> Dictionary:
-    # All infected and bosses use our own generated low-poly silhouettes and details.
-    return MB.build(id)
+    # Prefer original procedural low-poly silhouettes; imported assets are fallback only.
+    var procedural: Dictionary = MB.build(id)
+    if not procedural.is_empty():
+        return procedural
     if not has_assets():
         return {}
     var p: Dictionary = MD.get_monster(id)
