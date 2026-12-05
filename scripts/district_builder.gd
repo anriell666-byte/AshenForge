@@ -110,6 +110,28 @@ static func block(ctx: Ctx, x: float, z: float, sx: float, h: float, sz: float, 
         ctx.decor.box(Vector3(0, h * 0.5, 0), Vector3(sx, h, sz), col)
         ctx.decor.pop()
 
+static func _add_breakable(ctx: Ctx, label: String, pos: Vector3, visual: MeshInstance3D, shape: Shape3D, shape_offset: Vector3, resource: String, amount: int, hits: float, tool_type: String, tool_level: int = 1, yaw_deg: float = 0.0, extras: Array[Node3D] = []) -> void:
+    var body := StaticBody3D.new()
+    body.set_script(PropScript)
+    body.position = pos
+    body.rotation.y = deg_to_rad(yaw_deg)
+    var cs := CollisionShape3D.new()
+    cs.shape = shape
+    cs.position = shape_offset
+    body.add_child(cs)
+    body.add_child(visual)
+    for extra in extras:
+        body.add_child(extra)
+    var salvage_key := "%s@%d,%d,%d" % [label, roundi(ctx.center.x + pos.x), roundi(pos.y), roundi(ctx.center.z + pos.z)]
+    var saved_salvage: Array = ctx.game.get("salvaged_ids")
+    if saved_salvage.has(salvage_key):
+        body.free()
+        return
+    body.call("setup", label, resource, amount, hits, ctx.game, tool_type, tool_level)
+    ctx.root.add_child(body)
+    var game_props: Array = ctx.game.get("props")
+    game_props.append(body)
+
 static func _ground(ctx: Ctx, col: Color) -> void:
     var cs := CollisionShape3D.new()
     var shape := BoxShape3D.new()
@@ -288,29 +310,50 @@ static func container(ctx: Ctx, x: float, z: float, yaw: float, col: Color) -> v
     ctx.blocks.append(Rect2(x - 3.4, z - 3.4, 6.8, 6.8) if int(roundf(yaw)) % 180 != 0 else Rect2(x - 3.4, z - 1.8, 6.8, 3.6))
 
 static func barrel(ctx: Ctx, x: float, z: float, col: Color) -> void:
-    ctx.decor.frustum(Vector3(x, 0, z), 0.95, 0.38, 0.38, 0.36, 0.36, 7, col)
-    ctx.decor.frustum(Vector3(x, 0.45, z), 0.08, 0.40, 0.40, 0.40, 0.40, 7, col.darkened(0.3))
-    _shape_cyl(ctx, Vector3(x, 0, z), 0.4, 0.95)
+    var art := LP.new()
+    art.jitter = 0.025
+    art.frustum(Vector3.ZERO, 0.95, 0.38, 0.38, 0.36, 0.36, 7, col)
+    art.frustum(Vector3(0, 0.45, 0), 0.08, 0.40, 0.40, 0.40, 0.40, 7, col.darkened(0.3))
+    var shape := CylinderShape3D.new()
+    shape.radius = 0.4
+    shape.height = 0.95
+    _add_breakable(ctx, "Бочка_%d_%d" % [roundi(x), roundi(z)], Vector3(x, 0, z), art.to_node("SalvageBarrel"), shape, Vector3(0, 0.475, 0), "scrap", 3, 5.0, "prying")
 
 static func chimney(ctx: Ctx, x: float, z: float, h: float, col: Color, glowing: bool = false) -> void:
-    ctx.decor.frustum(Vector3(x, 0, z), h, 1.7, 1.7, 1.1, 1.1, 8, col)
-    ctx.decor.frustum(Vector3(x, h, z), 0.5, 1.3, 1.3, 1.3, 1.3, 8, col.darkened(0.2), Vector2.ZERO, 0.0, false)
-    _shape_cyl(ctx, Vector3(x, 0, z), 1.7, h)
+    var art := LP.new()
+    art.jitter = 0.025
+    art.frustum(Vector3.ZERO, h, 1.7, 1.7, 1.1, 1.1, 8, col)
+    art.frustum(Vector3(0, h, 0), 0.5, 1.3, 1.3, 1.3, 1.3, 8, col.darkened(0.2), Vector2.ZERO, 0.0, false)
+    var extras: Array[Node3D] = []
     if glowing:
-        ctx.glow.frustum(Vector3(x, h - 0.1, z), 0.25, 1.0, 1.0, 1.0, 1.0, 8, Color(1.0, 0.4, 0.08))
+        var glow_art := LP.new()
+        glow_art.frustum(Vector3(0, h - 0.1, 0), 0.25, 1.0, 1.0, 1.0, 1.0, 8, Color(1.0, 0.4, 0.08))
+        extras.append(glow_art.to_node("ChimneyGlow", LP.glow_material(2.0)))
+    var shape := CylinderShape3D.new()
+    shape.radius = 1.7
+    shape.height = h
+    _add_breakable(ctx, "Дымоход_%d_%d" % [roundi(x), roundi(z)], Vector3(x, 0, z), art.to_node("SalvageChimney"), shape, Vector3(0, h * 0.5, 0), "stone", 5, maxf(8.0, h * 2.5), "crushing", 2, 0.0, extras)
 
 static func lamp(ctx: Ctx, x: float, z: float, col: Color = Color(1.0, 0.82, 0.45)) -> void:
-    ctx.decor.frustum(Vector3(x, 0, z), 2.8, 0.1, 0.1, 0.07, 0.07, 5, Color(0.2, 0.2, 0.22))
-    ctx.glow.blob(Vector3(x, 2.95, z), Vector3(0.22, 0.16, 0.22), col, 1, 5)
-    _shape_cyl(ctx, Vector3(x, 0, z), 0.12, 2.8)
+    var art := LP.new()
+    art.jitter = 0.02
+    art.frustum(Vector3.ZERO, 2.8, 0.1, 0.1, 0.07, 0.07, 5, Color(0.2, 0.2, 0.22))
+    var glow_art := LP.new()
+    glow_art.blob(Vector3(0, 2.95, 0), Vector3(0.22, 0.16, 0.22), col, 1, 5)
+    var shape := CylinderShape3D.new()
+    shape.radius = 0.12
+    shape.height = 2.8
+    _add_breakable(ctx, "Фонарь_%d_%d" % [roundi(x), roundi(z)], Vector3(x, 0, z), art.to_node("SalvageLamp"), shape, Vector3(0, 1.4, 0), "scrap", 2, 7.0, "prying", 1, 0.0, [glow_art.to_node("LampGlow", LP.glow_material(2.0))])
 
 static func gravestone(ctx: Ctx, x: float, z: float, yaw: float) -> void:
-    ctx.decor.push(Vector3(x, 0, z), Vector3(0, yaw, 0))
-    ctx.decor.box(Vector3(0, 0.5, 0), Vector3(0.7, 1.0, 0.18), Color(0.40, 0.42, 0.40))
-    ctx.decor.blob(Vector3(0, 1.0, 0), Vector3(0.35, 0.22, 0.1), Color(0.44, 0.46, 0.43), 1, 6)
-    ctx.decor.box(Vector3(0, 0.05, 0.5), Vector3(0.7, 0.1, 1.1), Color(0.26, 0.22, 0.18))
-    ctx.decor.pop()
-    _shape_box(ctx, Vector3(x, 0.5, z), Vector3(0.7, 1.0, 0.3), yaw)
+    var art := LP.new()
+    art.jitter = 0.02
+    art.box(Vector3(0, 0.5, 0), Vector3(0.7, 1.0, 0.18), Color(0.40, 0.42, 0.40))
+    art.blob(Vector3(0, 1.0, 0), Vector3(0.35, 0.22, 0.1), Color(0.44, 0.46, 0.43), 1, 6)
+    art.box(Vector3(0, 0.05, 0.5), Vector3(0.7, 0.1, 1.1), Color(0.26, 0.22, 0.18))
+    var shape := BoxShape3D.new()
+    shape.size = Vector3(0.7, 1.0, 0.3)
+    _add_breakable(ctx, "Надгробие_%d_%d" % [roundi(x), roundi(z)], Vector3(x, 0, z), art.to_node("SalvageGravestone"), shape, Vector3(0, 0.5, 0), "stone", 2, 5.0, "mining", 1, yaw)
 
 static func _free(ctx: Ctx, x: float, z: float, margin: float) -> bool:
     for r in ctx.blocks:
