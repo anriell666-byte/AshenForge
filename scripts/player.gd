@@ -1,7 +1,7 @@
 extends CharacterBody3D
 
 @export var move_speed: float = 3.6
-@export var sprint_speed: float = 6.2
+@export var sprint_speed: float = 7.6
 @export var max_health: float = 100.0
 @export var max_stamina: float = 100.0
 var health: float = 100.0
@@ -99,12 +99,12 @@ func _physics_process(delta: float) -> void:
     if direction.length() > 1.0:
         direction = direction.normalized()
     if Input.is_action_just_pressed("sneak"):
-        is_sneaking = not is_sneaking
-        if is_instance_valid(main_game): main_game.call("show_message", "Подкрадывание включено" if is_sneaking else "Обычная стойка")
+        set_sneaking(not is_sneaking)
     var capsule := body_collision.shape as CapsuleShape3D
     capsule.height = 1.28 if is_sneaking else 1.65
     body_collision.position.y = 0.64 if is_sneaking else 0.83
-    var wants_sprint := (Input.is_action_pressed("sprint") or touch_sprinting) and not is_sneaking
+    # Push the movement stick deep into its outer ring to sprint; no separate run button.
+    var wants_sprint := (Input.is_action_pressed("sprint") or touch_sprinting or touch_vector.length() >= 0.72) and not is_sneaking
     var sprinting := wants_sprint and stamina > 0.0 and direction.length() > 0.1
     var speed := sprint_speed if sprinting else move_speed
     if is_sneaking: speed *= 0.48
@@ -153,6 +153,13 @@ func _animate_character(delta: float, input_amount: float, sprinting: bool) -> v
     if not is_instance_valid(animation_model):
         animation_model = get_node_or_null("DetailedSurvivor") as Node3D
     var moving := Vector2(velocity.x, velocity.z).length()
+    # Apply posture independently of the animation source so crouch always blends back
+    # to the upright rest pose, including when a skeletal clip is active.
+    if is_instance_valid(animation_model):
+        var blend := clampf(delta * 9.0, 0.0, 1.0)
+        animation_model.scale.y = lerpf(animation_model.scale.y, 0.86 if is_sneaking else 1.0, blend)
+        animation_model.position.y = (-0.13 if is_sneaking else 0.0) + absf(sin(animation_clock * 7.0)) * 0.035 * clampf(moving / sprint_speed, 0.0, 1.0)
+        animation_model.rotation.x = lerpf(animation_model.rotation.x, 0.13 if is_sneaking else 0.0, blend)
     if is_instance_valid(anim_player):
         var want := "idle"
         if attack_animation > 0.0:
@@ -163,9 +170,6 @@ func _animate_character(delta: float, input_amount: float, sprinting: bool) -> v
         return
     var gait := sin(animation_clock * (10.0 if sprinting else 7.0))
     var swing := clampf(moving / maxf(0.1, sprint_speed), 0.0, 1.0)
-    if is_instance_valid(animation_model):
-        animation_model.position.y = (-0.06 if is_sneaking else 0.0) + absf(gait) * 0.045 * swing + sin(animation_clock * 2.0) * 0.012
-        animation_model.rotation.x = (0.13 if is_sneaking else 0.0) + sin(animation_clock * 1.7) * 0.008
     for i in range(animation_parts.size()):
         var part := animation_parts[i]
         if not is_instance_valid(part):
@@ -179,6 +183,14 @@ func _animate_character(delta: float, input_amount: float, sprinting: bool) -> v
         elif is_sneaking and i >= 2:
             goal += 0.2 if i == 2 else -0.2
         part.rotation.x = lerpf(part.rotation.x, goal, 0.4)
+
+func set_sneaking(active: bool) -> void:
+    if is_sneaking == active:
+        return
+    is_sneaking = active
+    if is_instance_valid(main_game):
+        main_game.call("sync_sneak_button", active)
+        main_game.call("show_message", "Подкрадывание включено" if active else "Обычная стойка")
 
 func ignite(seconds: float) -> void:
     burn_time = maxf(burn_time, seconds)
