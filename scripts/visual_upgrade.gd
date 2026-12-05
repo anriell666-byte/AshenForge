@@ -29,6 +29,10 @@ func _hide_old_walls(root: Node3D) -> void:
         var low := child.name.to_lower()
         if low.contains("wall") or low.contains("front"):
             if child is StaticBody3D:
+                # The original shell is hidden and replaced below; do not leave its
+                # invisible salvage collider in the target list.
+                if game and game.get("props") is Array:
+                    game.get("props").erase(child)
                 for part in child.get_children():
                     if part is CollisionShape3D:
                         part.disabled = true
