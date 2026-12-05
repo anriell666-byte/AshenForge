@@ -256,11 +256,11 @@ func harvest_power_for(required_type: String, required_level: int = 1) -> float:
 func harvest_power(material: String) -> float:
     return harvest_power_for(tool_type_for_material(material), 1)
 
-func wear_for_harvest(required_type: String = "") -> void:
+func wear_for_harvest(required_type: String = "", required_level: int = 1) -> void:
     var kind := required_type
     if kind == "":
         return
-    var id := matching_harvest_tool(kind, 1)
+    var id := matching_harvest_tool(kind, required_level)
     if id != "":
         wear(id, 0.5)
 
