@@ -6,6 +6,7 @@ extends RefCounted
 const LP = preload("res://scripts/lowpoly.gd")
 const EnvArt = preload("res://scripts/environment_art.gd")
 const WD = preload("res://scripts/world_data.gd")
+const PropScript = preload("res://scripts/destructible.gd")
 
 const WALL_H := 1.8
 
@@ -76,12 +77,33 @@ static func _shape_cyl(ctx: Ctx, pos: Vector3, radius: float, height: float) -> 
     ctx.body.add_child(cs)
 
 ## Solid coloured block standing on the ground; pos is the footprint centre.
-static func block(ctx: Ctx, x: float, z: float, sx: float, h: float, sz: float, col: Color, yaw_deg: float = 0.0, solid: bool = true) -> void:
-    ctx.decor.push(Vector3(x, 0, z), Vector3(0, yaw_deg, 0))
-    ctx.decor.box(Vector3(0, h * 0.5, 0), Vector3(sx, h, sz), col)
-    ctx.decor.pop()
+static func block(ctx: Ctx, x: float, z: float, sx: float, h: float, sz: float, col: Color, yaw_deg: float = 0.0, solid: bool = true, break_tool_type: String = "prying", break_resource: String = "scrap", break_level: int = 1) -> void:
     if solid:
-        _shape_box(ctx, Vector3(x, h * 0.5, z), Vector3(sx, h, sz), yaw_deg)
+        # Solid district props are individual breakable low-poly pieces. This keeps
+        # their collision and visual lifetime tied together instead of leaving ghost walls.
+        var body := StaticBody3D.new()
+        body.set_script(PropScript)
+        body.position = Vector3(x, h * 0.5, z)
+        body.rotation.y = deg_to_rad(yaw_deg)
+        var shape_node := CollisionShape3D.new()
+        var shape := BoxShape3D.new()
+        shape.size = Vector3(sx, h, sz)
+        shape_node.shape = shape
+        body.add_child(shape_node)
+        var art := LP.new()
+        art.jitter = 0.018
+        art.box(Vector3.ZERO, Vector3(sx, h, sz), col)
+        body.add_child(art.to_node("DistrictLowPolyBlock"))
+        var object_label := "Конструкция_%d_%d_%d_%d_%d" % [roundi(x), roundi(z), roundi(sx * 10.0), roundi(h * 10.0), roundi(sz * 10.0)]
+        var yield_amount := maxi(2, roundi(sx * h * sz * 0.18))
+        body.call("setup", object_label, break_resource, yield_amount, maxf(4.0, Vector3(sx, h, sz).length() * 2.0), ctx.game, break_tool_type, break_level)
+        ctx.root.add_child(body)
+        var game_props: Array = ctx.game.get("props")
+        game_props.append(body)
+    else:
+        ctx.decor.push(Vector3(x, 0, z), Vector3(0, yaw_deg, 0))
+        ctx.decor.box(Vector3(0, h * 0.5, 0), Vector3(sx, h, sz), col)
+        ctx.decor.pop()
 
 static func _ground(ctx: Ctx, col: Color) -> void:
     var cs := CollisionShape3D.new()
@@ -129,20 +151,20 @@ static func building(ctx: Ctx, cx: float, cz: float, w: float, d: float, col: Co
 
 static func _wall_x(ctx: Ctx, cx: float, z: float, w: float, t: float, h: float, col: Color, gap: float) -> void:
     if gap <= 0.0:
-        block(ctx, cx, z, w, h, t, col)
+        block(ctx, cx, z, w, h, t, col, 0.0, true, "crushing", "stone", 2)
         return
     var seg := (w - gap) * 0.5
-    block(ctx, cx - (gap + seg) * 0.5, z, seg, h, t, col)
-    block(ctx, cx + (gap + seg) * 0.5, z, seg, h, t, col)
+    block(ctx, cx - (gap + seg) * 0.5, z, seg, h, t, col, 0.0, true, "crushing", "stone", 2)
+    block(ctx, cx + (gap + seg) * 0.5, z, seg, h, t, col, 0.0, true, "crushing", "stone", 2)
     ctx.decor.box(Vector3(cx, h - 0.2, z), Vector3(gap, 0.4, t), col.darkened(0.15))
 
 static func _wall_z(ctx: Ctx, x: float, cz: float, d: float, t: float, h: float, col: Color, gap: float) -> void:
     if gap <= 0.0:
-        block(ctx, x, cz, t, h, d, col)
+        block(ctx, x, cz, t, h, d, col, 0.0, true, "crushing", "stone", 2)
         return
     var seg := (d - gap) * 0.5
-    block(ctx, x, cz - (gap + seg) * 0.5, t, h, seg, col)
-    block(ctx, x, cz + (gap + seg) * 0.5, t, h, seg, col)
+    block(ctx, x, cz - (gap + seg) * 0.5, t, h, seg, col, 0.0, true, "crushing", "stone", 2)
+    block(ctx, x, cz + (gap + seg) * 0.5, t, h, seg, col, 0.0, true, "crushing", "stone", 2)
     ctx.decor.box(Vector3(x, h - 0.2, cz), Vector3(t, 0.4, gap), col.darkened(0.15))
 
 # ---------------------------------------------------------------- vegetation / props
@@ -377,9 +399,9 @@ static func _quarry(ctx: Ctx) -> void:
     var rock := Color(0.44, 0.41, 0.36)
     for i in range(6):
         var x := -26.0 + float(i) * 10.5
-        block(ctx, x, -28.5, 10.0, 3.0 + float(i % 3) * 1.2, 5.0, rock.darkened(0.04 * float(i % 3)))
-        block(ctx, x + 2.0, -27.0, 6.0, 4.4 + float(i % 2), 3.0, rock.lightened(0.05))
-        block(ctx, x + 3.0, 28.5, 8.0, 2.6 + float(i % 2) * 1.4, 5.0, rock)
+        block(ctx, x, -28.5, 10.0, 3.0 + float(i % 3) * 1.2, 5.0, rock.darkened(0.04 * float(i % 3)), 0.0, true, "mining", "stone", 2)
+        block(ctx, x + 2.0, -27.0, 6.0, 4.4 + float(i % 2), 3.0, rock.lightened(0.05), 0.0, true, "mining", "stone", 2)
+        block(ctx, x + 3.0, 28.5, 8.0, 2.6 + float(i % 2) * 1.4, 5.0, rock, 0.0, true, "mining", "stone", 2)
     # Mine entrance on the east side.
     block(ctx, 29.5, -4.0, 5.0, 5.0, 11.0, Color(0.34, 0.31, 0.28))
     ctx.decor.box(Vector3(26.9, 1.6, -4.0), Vector3(0.6, 3.2, 4.0), Color(0.05, 0.05, 0.06))
@@ -424,8 +446,8 @@ static func _forge(ctx: Ctx) -> void:
             ctx.glow.pop()
             p = q
     # Big anvil monument.
-    block(ctx, 0, -20, 6.0, 1.4, 3.2, basalt)
-    block(ctx, 0, -20, 3.4, 3.0, 2.0, basalt.lightened(0.04))
+    block(ctx, 0, -20, 6.0, 1.4, 3.2, basalt, 0.0, true, "crushing", "stone", 2)
+    block(ctx, 0, -20, 3.4, 3.0, 2.0, basalt.lightened(0.04), 0.0, true, "crushing", "stone", 2)
     ctx.decor.box(Vector3(0, 3.4, -20), Vector3(7.5, 0.9, 2.6), basalt.lightened(0.08))
     ctx.decor.box(Vector3(-4.8, 3.3, -20), Vector3(2.2, 0.5, 1.2), basalt.lightened(0.1))
     _shape_box(ctx, Vector3(0, 3.4, -20), Vector3(7.5, 0.9, 2.6))
@@ -440,7 +462,7 @@ static func _forge(ctx: Ctx) -> void:
         ctx.blocks.append(Rect2(p.x - 4, p.y - 3.5, 8, 7))
     # Entrance arch and braziers along the path.
     for x in [-6.0, 6.0]:
-        block(ctx, x, 26.0, 1.8, 6.0, 1.8, basalt.lightened(0.06))
+        block(ctx, x, 26.0, 1.8, 6.0, 1.8, basalt.lightened(0.06), 0.0, true, "crushing", "stone", 2)
     ctx.decor.box(Vector3(0, 6.2, 26), Vector3(14, 1.2, 2.0), basalt.lightened(0.1))
     ctx.blocks.append(Rect2(-8, 24, 16, 4))
     for z in [22.0, 14.0, 6.0]:
