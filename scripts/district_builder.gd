@@ -174,6 +174,10 @@ static func _wall_z(ctx: Ctx, x: float, cz: float, d: float, t: float, h: float,
 
 # ---------------------------------------------------------------- vegetation / props
 static func pine(ctx: Ctx, x: float, z: float, s: float) -> void:
+    var tree_key := "Tree@%d,%d,%d" % [roundi(ctx.center.x + x), 0, roundi(ctx.center.z + z)]
+    var saved_trees: Array = ctx.game.get("salvaged_ids")
+    if saved_trees.has(tree_key):
+        return
     var yaw := ctx.rng.randf() * TAU
     var art := LP.new()
     art.jitter = 0.035
@@ -202,6 +206,10 @@ static func pine(ctx: Ctx, x: float, z: float, s: float) -> void:
     ctx.root.add_child(body)
 
 static func oak(ctx: Ctx, x: float, z: float, s: float) -> void:
+    var tree_key := "Tree@%d,%d,%d" % [roundi(ctx.center.x + x), 0, roundi(ctx.center.z + z)]
+    var saved_trees: Array = ctx.game.get("salvaged_ids")
+    if saved_trees.has(tree_key):
+        return
     var yaw := ctx.rng.randf() * TAU
     var art := LP.new()
     art.jitter = 0.04
