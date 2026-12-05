@@ -207,15 +207,43 @@ static func dead_tree(ctx: Ctx, x: float, z: float, s: float, wood: Color = Colo
     _shape_cyl(ctx, Vector3(x, 0, z), 0.32 * s, 2.5)
 
 static func rocks(ctx: Ctx, x: float, z: float, s: float, solid: bool = true, tint: float = 0.0) -> void:
-    ctx.decor.push(Vector3(x, 0, z), Vector3(0, ctx.rng.randf() * 360.0, 0))
-    for i in range(4):
-        var p := Vector3(float(i % 2) * 0.9 - 0.45, 0.0, float(i / 2) * 0.8 - 0.4) * s
-        var r := (0.55 + ctx.rng.randf() * 0.35) * s
-        var col: Color = EnvArt.STONE[ctx.rng.randi() % EnvArt.STONE.size()].lightened(tint)
-        ctx.decor.blob(p + Vector3(0, r * 0.4, 0), Vector3(r, r * 0.7, r * 0.9), col, 2, 6)
-    ctx.decor.pop()
     if solid:
-        _shape_cyl(ctx, Vector3(x, 0, z), 1.0 * s, 1.0)
+        var yaw := ctx.rng.randf() * TAU
+        for i in range(4):
+            var p := Vector3(float(i % 2) * 0.9 - 0.45, 0.0, float(i / 2) * 0.8 - 0.4) * s
+            var r := (0.55 + ctx.rng.randf() * 0.35) * s
+            var col: Color = EnvArt.STONE[ctx.rng.randi() % EnvArt.STONE.size()].lightened(tint)
+            var local_p := Vector3(cos(yaw) * p.x - sin(yaw) * p.z, 0.0, sin(yaw) * p.x + cos(yaw) * p.z)
+            var body := StaticBody3D.new()
+            body.set_script(PropScript)
+            body.position = Vector3(x + local_p.x, r * 0.4, z + local_p.z)
+            var cs := CollisionShape3D.new()
+            var shape := SphereShape3D.new()
+            shape.radius = r * 0.85
+            cs.shape = shape
+            body.add_child(cs)
+            var art := LP.new()
+            art.jitter = 0.05
+            art.blob(Vector3.ZERO, Vector3(r, r * 0.7, r * 0.9), col, 2, 6)
+            body.add_child(art.to_node("MineableDistrictRock"))
+            var object_label := "Камень_%d_%d_%d" % [roundi(x + local_p.x), roundi(z + local_p.z), roundi(r * 100.0)]
+            var salvage_key := "%s@%d,%d,%d" % [object_label, roundi(ctx.center.x + x + local_p.x), roundi(r * 0.4), roundi(ctx.center.z + z + local_p.z)]
+            var saved_salvage: Array = ctx.game.get("salvaged_ids")
+            if saved_salvage.has(salvage_key):
+                body.free()
+                continue
+            body.call("setup", object_label, "stone", 2, 4.0 + r * 3.0, ctx.game, "mining", 1)
+            ctx.root.add_child(body)
+            var game_props: Array = ctx.game.get("props")
+            game_props.append(body)
+    else:
+        ctx.decor.push(Vector3(x, 0, z), Vector3(0, ctx.rng.randf() * 360.0, 0))
+        for i in range(4):
+            var p2 := Vector3(float(i % 2) * 0.9 - 0.45, 0.0, float(i / 2) * 0.8 - 0.4) * s
+            var r2 := (0.55 + ctx.rng.randf() * 0.35) * s
+            var col2: Color = EnvArt.STONE[ctx.rng.randi() % EnvArt.STONE.size()].lightened(tint)
+            ctx.decor.blob(p2 + Vector3(0, r2 * 0.4, 0), Vector3(r2, r2 * 0.7, r2 * 0.9), col2, 2, 6)
+        ctx.decor.pop()
 
 static func container(ctx: Ctx, x: float, z: float, yaw: float, col: Color) -> void:
     block(ctx, x, z, 6.0, 2.5, 2.4, col, yaw)
